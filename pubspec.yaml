@@ -14,6 +14,9 @@ dependencies:
   # Networking for the SoundCloud REST API.
   http: ^1.2.2
 
+  # Correct audio session / category activation (iOS & Web).
+  audio_session: ^0.2.1
+
   # Lightweight reactive state for the player & search service.
   provider: ^6.1.2
 
