@@ -1,0 +1,71 @@
+name: Build & Deploy Web
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    name: Build web bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          version: "3.50.3"
+          channel: "stable"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # base-href matches a GitHub *project* Pages site (https://<user>.github.io/<repo>/).
+      # For a user/org Pages site set: --base-href "/"
+      #
+      # Optional: set a repo variable WEB_PROXY_URL (Settings > Secrets and
+      # variables > Actions > Variables) to route SoundCloud search through a
+      # CORS proxy (e.g. https://corsproxy.io or a {url} template) — needed for
+      # the deployed page to hit the SoundCloud API from a browser.
+      # The value is passed via `env` so it can't break the shell.
+      - name: Build web
+        env:
+          WEB_PROXY_URL: ${{ vars.WEB_PROXY_URL }}
+        run: |
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/" \
+            --dart-define=WEB_PROXY_URL="$WEB_PROXY_URL"
+
+      - name: Upload downloadable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-sound-web
+          path: build/web
+          if-no-files-found: error
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build-web
+    # Deploy only from the default branch / manual dispatch. Feature branches
+    # produce the (downloadable) build artifact but never trample Pages.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

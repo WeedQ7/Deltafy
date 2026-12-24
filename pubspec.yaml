@@ -1,0 +1,40 @@
+name: delta_sound
+description: DeltaSound — a clean, stable SoundCloud music player (Dotify-style).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Networking for the SoundCloud REST API.
+  http: ^1.2.2
+
+  # Cross-platform audio playback (iOS / Android / Web).
+  just_audio: ^0.10.6
+
+  # Correct audio session / category activation (iOS & Web).
+  audio_session: ^0.2.1
+
+  # Lightweight reactive state for the player & search service.
+  provider: ^6.1.2
+
+  # Covers with placeholder + caching.
+  cached_network_image: ^3.4.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_web_plugins:
+    sdk: flutter
+
+  # Dev-only CORS proxy for Flutter Web search testing (tool/cors_proxy.dart).
+  shelf: ^1.4.2
+
+flutter:
+  uses-material-design: true
