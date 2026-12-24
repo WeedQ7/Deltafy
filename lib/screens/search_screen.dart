@@ -21,6 +21,40 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = false;
   String? _error;
   bool _searched = false;
+  PlayerService? _player;
+  String? _lastShownPlayerError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final p = context.read<PlayerService>();
+    if (_player != p) {
+      _player?.removeListener(_showPlayerError);
+      _player = p;
+      _player!.addListener(_showPlayerError);
+    }
+  }
+
+  @override
+  void dispose() {
+    _player?.removeListener(_showPlayerError);
+    super.dispose();
+  }
+
+  /// Surfaces playback errors (e.g. stream 403) as a SnackBar instead of
+  /// failing silently.
+  void _showPlayerError() {
+    final p = _player;
+    if (p == null) return;
+    final err = p.error;
+    if (err == null || err == _lastShownPlayerError) return;
+    _lastShownPlayerError = err;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(err), duration: const Duration(seconds: 4)),
+    );
+    p.clearError();
+  }
 
   Future<void> _doSearch(String query) async {
     final q = query.trim();
@@ -72,7 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SearchBar(onSubmitted: _doSearch),
+                  DeltaSearchBar(onSubmitted: _doSearch),
                 ],
               ),
             ),

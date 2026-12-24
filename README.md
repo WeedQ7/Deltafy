@@ -4,7 +4,9 @@
 звук**, чистую архитектуру и мгновенное тестирование в браузере и на iOS.
 
 - **Рабочий звук** через публичный SoundCloud API (MP3-потоки) с запасными
-  `client_id`. Пустые/нулевые ссылки исключены (защита от Null Uri).
+  `client_id`: свежий ID резолвится **в рантайме** из страницы веб-плеера
+  (с кэшированием и отложенной повторной попыткой), статический список —
+  как fallback. Пустые/нулевые ссылки исключены (защита от Null Uri).
 - **Только музыка**: поиск отдаёт треки длительностью **1–10 минут** (фильтр
   отсекает подкасты/«блогеров»/длинный контент).
 - **Дизайн Spotify/Dotify**: матовый чёрный фон `#121212`, компактный поиск,
@@ -26,7 +28,8 @@ lib/
   models/
     track.dart          # модель трека + парсинг JSON
   services/
-    soundcloud_service.dart  # поиск + резолв стрима (fallback client_id)
+    soundcloud_service.dart  # поиск + резолв стрима (динамический + fallback ID)
+    client_id_resolver.dart  # рантайм-резолвер свежего client_id из веб-плеера
     player_service.dart      # обёртка just_audio + audio_session
   theme/
     app_colors.dart     # палитра (#121212 …)
@@ -63,23 +66,37 @@ SoundCloud API **не отдаёт CORS-заголовки**, поэтому `fe
 локальный прокси:
 
 ```bash
-# терминал 1
+# терминал 1 — dev-прокси
 dart run tool/cors_proxy.dart
-# терминал 2 — в lib/config/app_config.dart поставить:
-#   static const String webProxyUrl = 'http://localhost:8080';
-flutter run -d chrome
+
+# терминал 2 — передать прокси сборке (без правки кода)
+flutter run -d chrome --dart-define=WEB_PROXY_URL=http://localhost:8080
+# или при сборке под продакшен:
+flutter build web --dart-define=WEB_PROXY_URL=http://<хост-прокси>:8080
 ```
 
-Воспроизведение (стрим CDN) работает в браузере напрямую — прокси нужен
-только для **поиска**. На iOS/Android прокси не нужен (`webProxyUrl = ''`).
+Поддерживаются как `?url=` (прокси с query-параметром), так и шаблон с
+`{url}`, например `https://api.allorigins.win/raw?url={url}`. Без прокси
+Web-поиск будет видеть ошибку CORS — это ожидаемо.
+
+> Звук (MP3-стримы CDN) работает в браузере без прокси: `resolveStreamUrl`
+> возвращает прямой URL, прокси-обёртка нужна только для JSON-поиска. На
+> На iOS/Android прокси не нужен — `WEB_PROXY_URL` просто не задан.
 
 > Прокси — dev-инструмент. Для продакшена Web вынесите поиск на свой бэкенд
 > (serverless-функция с тем же кодом, что в `SoundCloudService`).
 
 ## Обновление client_id
 
-Публичные `client_id` SoundCloud периодически ротируются. Если поиск возвращает
-пустоту или ошибку:
+Публичные `client_id` SoundCloud периодически ротируются. При каждом поиске
+приложение **сначала** пробует свежий ID, полученный в рантайме с
+https://soundcloud.com (`ClientIdResolver`, с 10-секундным бюджетом и 15-мин
+cooldown после неудачной попытки). Если резолв не удался — используются
+запасные ID из `kSoundCloudClientIds`.
+
+Тем не менее периодически обновляйте статический список (если рантайм-
+резолв перестанет отлавливать ID в обновлённом разметке — например, после
+значимой переработки сайта):
 
 1. Откройте https://soundcloud.com, включите любой трек.
 2. В DevTools → Network найдите запрос к `api.soundcloud.com` и скопируйте
@@ -93,17 +110,29 @@ flutter run -d chrome
 ## CI/CD
 
 - **`.github/workflows/build_ios.yml`** — на `macos-latest` генерирует iOS-
-  проект (`flutter create --platforms=ios .`) и собирает **неподписанный**
-  `.ipa` через `flutter build ipa --no-codesign`. Артефакт `*.ipa` доступен
-  в разделе Actions → Artifacts (для сайдлоада / тестов без App Store).
+  проект (`flutter create --platforms=ios .`, платформы git-игнорятся) и
+  собирает **неподписанный** `.app` через `flutter build ios --no-codesign
+  --release`. Далее `.ipa` упаковывается вручную (Payload/Runner.app → zip) —
+  `flutter build ipa` требует macOS/Xcode-подписывание, поэтому оно не используется.
+  Артефакт `delta-sound-ios-ipa` доступен в Actions → Artifacts (сайдлоад /
+  тесты без App Store, подпись/профиль не нужны).
 - **`.github/workflows/deploy_web.yml`** — собирает web-бандл (`flutter build
-  web`) и выкладывает артефакт `delta-sound-web`. Если в настройках репозитория
-  включить GitHub Pages (или задать переменную `ENABLE_PAGES=true`), бандл
-  автоматически деплоится на GitHub Pages — открывайте и слушайте сразу в
-  браузере.
+  web --release --base-href "/<repo>/"`), загружает артефакт `delta-sound-web`
+  и **всегда** публикует его на GitHub Pages (в ветке `main` / при ручном
+  триггере) через `actions/deploy-pages`. Каждый push — артефакт; деплой на
+  Pages не мешает соседним веткам.
 
-> Для project-Pages base-href ставится в `--base-href "/<repo>/"`. Для
-> user/org Pages (`.github.io`) поменяйте на `--base-href "/"`.
+> **Один раз в настройках репозитория** (Settings → Pages) поставьте Source =
+> **GitHub Actions** и обойдите проверку безопасности при первом деплое —
+> иначе job `deploy-pages` упадёт (сам workflow деплой НЕ завёрнут в
+> `continue-on-error`, чтобы сломанный деплой был виден). Для project-Pages
+> base-href ставится в `--base-href "/<repo>/"`; для user/org Pages (`.github.io`)
+> поменяйте на `--base-href "/"`.
+>
+> Хочешь по-быстрому увидеть Web по-настоящему: задай repo variable
+> `WEB_PROXY_URL` (Settings → Secrets and variables → Actions → Variables),
+> например `http://<хост>:8080` или публичный `corsproxy.io`. Без переменной
+> бандл соберётся, но Web-поиск упрётся в CORS — звук через search невозможен.
 
 ## Зависимости
 

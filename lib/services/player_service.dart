@@ -107,6 +107,14 @@ class PlayerService extends ChangeNotifier {
     await _player.seek(position);
   }
 
+  /// Clears the last playback error without logging the player out —
+  /// safe to call from a UI listener that reacts to [error].
+  void clearError() {
+    if (_error == null) return;
+    _error = null;
+    notifyListeners();
+  }
+
   Future<void> stop() async {
     await _player.stop();
     _currentTrack = null;

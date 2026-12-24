@@ -26,9 +26,9 @@ ThemeData buildAppTheme() {
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: AppColors.primary,
-      inactiveTrackColor: AppColors.textSecondary.withOpacity(0.3),
+      inactiveTrackColor: AppColors.textSecondary.withValues(alpha: 0.3),
       thumbColor: Colors.white,
-      overlayColor: AppColors.primary.withOpacity(0.2),
+      overlayColor: AppColors.primary.withValues(alpha: 0.2),
       trackHeight: 4,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
     ),

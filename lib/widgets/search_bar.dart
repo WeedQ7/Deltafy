@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:delta_sound/theme/app_colors.dart';
 
 /// Compact, Spotify-like search field.
-class SearchBar extends StatefulWidget {
-  const SearchBar({super.key, required this.onSubmitted});
+class DeltaSearchBar extends StatefulWidget {
+  const DeltaSearchBar({super.key, required this.onSubmitted});
 
   final ValueChanged<String> onSubmitted;
 
   @override
-  State<SearchBar> createState() => _SearchBarState();
+  State<DeltaSearchBar> createState() => _DeltaSearchBarState();
 }
 
-class _SearchBarState extends State<SearchBar> {
+class _DeltaSearchBarState extends State<DeltaSearchBar> {
   final _controller = TextEditingController();
 
   @override

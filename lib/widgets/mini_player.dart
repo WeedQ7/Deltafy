@@ -62,7 +62,13 @@ class MiniPlayer extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const PlayPauseButton(size: 36, iconSize: 20),
+                  // Opaque no-op wrapper so the play/pause tap does NOT
+                  // also fire the container's onTap (which opens the player).
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: const PlayPauseButton(size: 36, iconSize: 20),
+                  ),
                   const SizedBox(width: 8),
                 ],
               ),

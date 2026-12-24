@@ -28,8 +28,18 @@ jobs:
 
       # base-href matches a GitHub *project* Pages site (https://<user>.github.io/<repo>/).
       # For a user/org Pages site set: --base-href "/"
+      #
+      # Optional: set a repo variable WEB_PROXY_URL (Settings > Secrets and
+      # variables > Actions > Variables) to route SoundCloud search through a
+      # CORS proxy (e.g. https://corsproxy.io or a {url} template) — needed for
+      # the deployed page to hit the SoundCloud API from a browser.
+      # The value is passed via `env` so it can't break the shell.
       - name: Build web
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+        env:
+          WEB_PROXY_URL: ${{ vars.WEB_PROXY_URL }}
+        run: |
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/" \
+            --dart-define=WEB_PROXY_URL="$WEB_PROXY_URL"
 
       - name: Upload downloadable bundle
         uses: actions/upload-artifact@v4
@@ -38,11 +48,7 @@ jobs:
           path: build/web
           if-no-files-found: error
 
-      # Only uploaded when Pages is explicitly enabled (repo Settings > Pages,
-      # or set repo variable ENABLE_PAGES=true). Keeps the build job green
-      # even if Pages is not configured.
       - name: Upload Pages artifact
-        if: ${{ vars.ENABLE_PAGES == 'true' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
@@ -50,7 +56,9 @@ jobs:
   deploy-pages:
     name: Deploy to GitHub Pages
     needs: build-web
-    if: ${{ vars.ENABLE_PAGES == 'true' }}
+    # Deploy only from the default branch / manual dispatch. Feature branches
+    # produce the (downloadable) build artifact but never trample Pages.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       pages: write

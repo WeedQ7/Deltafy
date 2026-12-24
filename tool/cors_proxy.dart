@@ -6,11 +6,9 @@
 ///
 /// Usage:
 ///   1. Run:   dart run tool/cors_proxy.dart
-///   2. Set:   AppConfig.webProxyUrl = 'http://localhost:8080'
-///             (in lib/config/app_config.dart)
-///   3. Run:   flutter run -d chrome
+///   2. Run:   flutter run -d chrome --dart-define=WEB_PROXY_URL=http://localhost:8080
 ///
-/// Native (iOS/Android) does NOT need this — keep webProxyUrl empty there.
+/// Native (iOS/Android) does NOT need this — no WEB_PROXY_URL is passed.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -27,7 +25,7 @@ Future<void> main(List<String> args) async {
 
   final server = await io.serve(handler, InternetAddress.loopbackIPv4, port);
   print('DeltaSound dev CORS proxy  ->  http://localhost:$port');
-  print('Set AppConfig.webProxyUrl = "http://localhost:$port"');
+  print('Run: flutter run -d chrome --dart-define=WEB_PROXY_URL=http://localhost:$port');
 
   // Keep the process alive until Ctrl-C.
   await ProcessSignal.sigint.watch().first;
