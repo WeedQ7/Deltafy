@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:delta_sound/models/track.dart';
 import 'package:delta_sound/services/soundcloud_service.dart';
+import 'package:delta_sound/services/youtube_service.dart';
 
 /// App-wide audio player.
 ///
@@ -11,10 +12,12 @@ import 'package:delta_sound/services/soundcloud_service.dart';
 /// (current track, playing state, buffering, position/duration streams) and
 /// guarantees a non-null stream URL before playback starts.
 class PlayerService extends ChangeNotifier {
-  PlayerService({SoundCloudService? soundCloud})
-      : _soundCloud = soundCloud ?? SoundCloudService();
+  PlayerService({SoundCloudService? soundCloud, YouTubeService? youtube})
+      : _soundCloud = soundCloud ?? SoundCloudService(),
+        _youtube = youtube ?? YouTubeService();
 
   final SoundCloudService _soundCloud;
+  final YouTubeService _youtube;
   final AudioPlayer _player = AudioPlayer();
   AudioSession? _session;
 
@@ -69,7 +72,9 @@ class PlayerService extends ChangeNotifier {
       _isBuffering = true;
       notifyListeners();
 
-      final streamUrl = await _soundCloud.resolveStreamUrl(track);
+      final streamUrl = track.isYouTube
+          ? await _youtube.resolveStreamUrl(track) ?? ''
+          : await _soundCloud.resolveStreamUrl(track);
       // Defensive: never feed a null/empty URI to just_audio.
       if (streamUrl.isEmpty) {
         throw const SoundCloudException('Empty stream URL.');
@@ -83,7 +88,7 @@ class PlayerService extends ChangeNotifier {
       await _player.setUrl(streamUrl, preload: true);
       await _player.play();
     } catch (e) {
-      _error = 'Playback failed: $e';
+      _error = 'Не удалось воспроизвести трек. Попробуйте другой трек или проверьте сеть';
       _isBuffering = false;
       notifyListeners();
     }
@@ -124,7 +129,7 @@ class PlayerService extends ChangeNotifier {
   @override
   void dispose() {
     _player.dispose();
-    _soundCloud.dispose();
+    // Shared services are owned by the app-root providers and disposed there.
     super.dispose();
   }
 }
