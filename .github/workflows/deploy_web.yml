@@ -22,12 +22,6 @@ jobs:
           version: "3.50.3"
           channel: "stable"
 
-      - name: Verify Flutter
-        run: |
-          set -x
-          flutter --version
-          which flutter
-
       - name: Install dependencies
         run: flutter pub get
 

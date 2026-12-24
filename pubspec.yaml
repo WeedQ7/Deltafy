@@ -5,7 +5,7 @@ version: 1.0.0+1
 
 environment:
   sdk: ^3.5.0
-  flutter: ">=3.24.0"
+  flutter: ">=3.27.0"
 
 dependencies:
   flutter:
@@ -13,6 +13,9 @@ dependencies:
 
   # Networking for the SoundCloud REST API.
   http: ^1.2.2
+
+  # Cross-platform audio playback (iOS / Android / Web).
+  just_audio: ^0.10.6
 
   # Correct audio session / category activation (iOS & Web).
   audio_session: ^0.2.1
@@ -26,4 +29,12 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_web_plugins:
+    sdk: flutter
 
+  # Dev-only CORS proxy for Flutter Web search testing (tool/cors_proxy.dart).
+  shelf: ^1.4.2
+
+flutter:
+  uses-material-design: true
