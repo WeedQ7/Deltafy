@@ -66,6 +66,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Pages can be disabled in the repo settings (or missing entirely).
+      # Probe with the API first and skip the deploy gracefully in that case —
+      # no red checks, no failing job, and it starts deploying automatically
+      # once Pages is enabled. (Repo Settings -> Pages -> Source: GitHub Actions.)
+      - name: Check GitHub Pages
+        id: pages-gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/${{ github.repository }}/pages >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is enabled — deploying."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is not enabled for this repo — skipping deploy. See README (one-time setup: Settings -> Pages -> Source: GitHub Actions)."
+          fi
+
       - name: Deploy
+        if: steps.pages-gate.outputs.enabled == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
