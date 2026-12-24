@@ -14,8 +14,12 @@ dependencies:
   # Networking for the SoundCloud REST API.
   http: ^1.2.2
 
-  # Cross-platform audio playback (iOS / Android / Web).
+  # Cross-platform audio playback (iOS / Android / Web / Windows).
   just_audio: ^0.10.6
+
+  # Windows backend for just_audio (WinRT MediaPlayer). Required on Windows;
+  # not needed (or used) elsewhere.
+  just_audio_windows: ^0.2.4
 
   # Correct audio session / category activation (iOS & Web).
   audio_session: ^0.2.1

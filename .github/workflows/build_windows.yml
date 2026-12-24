@@ -1,0 +1,48 @@
+name: Build Windows (.exe)
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows .exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          version: "3.50.3"
+          channel: "stable"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # The windows/ folder is intentionally git-ignored (same convention as
+      # ios/, android/). Generate it on the fly so the repo stays source-only.
+      - name: Generate Windows platform
+        run: flutter create --platforms=windows .
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      # Package the release folder (build/windows/x64/runner/Release) into a zip.
+      - name: Package DeltaSound-Windows.zip
+        shell: pwsh
+        run: |
+          $src = Join-Path 'build/windows/x64/runner/Release'
+          $zip = 'build/DeltaSound-Windows.zip'
+          if (-not (Test-Path $src)) { throw "Release folder not found: $src" }
+          Compress-Archive -Path "$src/*" -DestinationPath $zip -Force
+          Get-Item $zip | Format-List FullName, Length
+
+      - name: Upload Windows bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeltaSound-Windows
+          path: build/DeltaSound-Windows.zip
+          if-no-files-found: error
