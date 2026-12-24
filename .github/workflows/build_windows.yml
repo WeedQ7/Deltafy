@@ -13,11 +13,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # subosito/flutter-action@v2 — flutter-actions/setup-flutter@v4 fails on
+      # Windows (it requires `unzip`, which windows-latest does not ship;
+      # subosito@v2 falls back to Windows' tar.exe).
       - name: Setup Flutter
-        uses: flutter-actions/setup-flutter@v4
+        uses: subosito/flutter-action@v2
         with:
-          version: "3.50.3"
+          flutter-version: "3.50.3"
           channel: "stable"
+          cache: false
 
       - name: Install dependencies
         run: flutter pub get
