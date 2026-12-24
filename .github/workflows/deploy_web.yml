@@ -21,7 +21,6 @@ jobs:
         with:
           version: "3.27.1"
           channel: "stable"
-          cache: true
 
       - name: Install dependencies
         run: flutter pub get
