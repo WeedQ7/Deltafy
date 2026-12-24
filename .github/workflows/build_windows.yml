@@ -13,11 +13,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # subosito/flutter-action@v2 — flutter-actions/setup-flutter@v4 fails on
+      # Windows (it requires `unzip`, which windows-latest does not ship;
+      # subosito@v2 falls back to Windows' tar.exe).
       - name: Setup Flutter
-        uses: flutter-actions/setup-flutter@v4
+        uses: subosito/flutter-action@v2
         with:
-          version: "3.50.3"
+          flutter-version: "3.50.3"
           channel: "stable"
+          cache: false
 
       - name: Install dependencies
         run: flutter pub get
@@ -34,7 +38,7 @@ jobs:
       - name: Package DeltaSound-Windows.zip
         shell: pwsh
         run: |
-          $src = Join-Path 'build/windows/x64/runner/Release'
+          $src = 'build/windows/x64/runner/Release'
           $zip = 'build/DeltaSound-Windows.zip'
           if (-not (Test-Path $src)) { throw "Release folder not found: $src" }
           Compress-Archive -Path "$src/*" -DestinationPath $zip -Force

@@ -5,6 +5,7 @@ import 'package:delta_sound/config/app_config.dart';
 import 'package:delta_sound/config/client_ids.dart';
 import 'package:delta_sound/models/track.dart';
 import 'package:delta_sound/services/client_id_resolver.dart';
+import 'package:delta_sound/services/http_headers.dart';
 
 /// Exception thrown when the SoundCloud API cannot be reached or returns
 /// unusable data for every available client ID.
@@ -107,8 +108,8 @@ class SoundCloudService {
     });
 
     final response = await _client
-        .get(AppConfig.proxied(uri), headers: {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 15));
+        .get(AppConfig.proxied(uri), headers: HttpHeaders.soundCloud)
+        .timeout(const Duration(seconds: 8));
 
     if (response.statusCode != 200) {
       throw SoundCloudException('HTTP ${response.statusCode}');

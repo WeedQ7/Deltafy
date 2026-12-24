@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:delta_sound/config/app_config.dart';
+import 'package:delta_sound/services/http_headers.dart';
 
 /// Resolves a fresh SoundCloud `client_id` straight from the public web player.
 ///
@@ -48,7 +49,7 @@ class ClientIdResolver {
   Future<String> _get(String url) async {
     final res = await _client
         .get(AppConfig.proxied(Uri.parse(url)),
-            headers: {'User-Agent': 'Mozilla/5.0'})
+            headers: HttpHeaders.soundCloud)
         .timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) throw Exception('status ${res.statusCode}');
     return res.body;

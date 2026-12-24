@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:delta_sound/models/track.dart';
+import 'package:delta_sound/services/catalog_search_service.dart';
 import 'package:delta_sound/services/player_service.dart';
-import 'package:delta_sound/services/soundcloud_service.dart';
 import 'package:delta_sound/theme/app_colors.dart';
 import 'package:delta_sound/widgets/mini_player.dart';
 import 'package:delta_sound/widgets/search_bar.dart';
@@ -60,7 +60,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final q = query.trim();
     if (q.isEmpty) return;
 
-    final service = context.read<SoundCloudService>();
+    final service = context.read<CatalogSearchService>();
     setState(() {
       _loading = true;
       _error = null;
@@ -72,12 +72,10 @@ class _SearchScreenState extends State<SearchScreen> {
       final results = await service.search(q);
       if (!mounted) return;
       setState(() => _tracks = results);
-    } on SoundCloudException catch (e) {
+    } catch (_) {
+      // Never show raw socket/TLS/API errors — just the friendly line.
       if (!mounted) return;
-      setState(() => _error = e.message);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = friendlyErrorMessage);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

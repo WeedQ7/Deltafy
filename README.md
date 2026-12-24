@@ -160,6 +160,40 @@ flutter run -d windows    # отладочная сборка
 flutter build windows --release   # релиз в build/windows/x64/runner/Release
 ```
 
+## Транспорт и стабильность запросов
+
+- **Browser-like headers**: все запросы к SoundCloud и YouTube проходят с
+  полными браузерными заголовками (User-Agent, Accept, Accept-Language,
+  Referer/Origin) — иначе Cloudflare/SoundCloud отвечают HTTP 403.
+  Реализация: `lib/services/http_headers.dart`.
+- **Транспортный сбой → fallback, не сирены**: при 403/socket/handshake/таймауте или
+  пустом результате — поиск уходит на YouTube (см. ниже) и только если оба
+  источника пусты, на экран показывается единая дружественная строка
+  «Не удалось подключиться к источнику…», а не сырая ошибка Handshake/Socket.
+- **TLS / VPN**: валидация сертификатов НЕ отключена глобально. При
+  VPN-инспекции (corporate proxy), где сертификаты сети/VPN не проверяются,
+  корректное решение — добавить корневой CA сети (или отключить
+  инспекцию для доменов приложения), а не «доверять любому сертификату»
+  (это silent MITM и не стоит того ради одного VPN). При сбое TLS
+  приложение всё равно откроет YouTube-fallback.
+
+## Fallback на YouTube
+
+`CatalogSearchService` оркестрирует поиск: SoundCloud → (403/ошибка/пусто) →
+YouTube → дружественная ошибка. Треки YouTube помечаются бейджем «YouTube»
+в списке; звук воспроизводится только если настроен YouTube-extractor
+API (см. `YOUTUBE_EXTRACTOR_URL` ниже) — иначе трек отображается, но
+воспроизведение честно завершается дружественным сообщением без крэша.
+
+- **Сборка**: `flutter build web --dart-define=YOUTUBE_EXTRACTOR_URL=https://your-extractor`
+- **Транспорт ключа**: `YouTubeService` сам выдирает API-key и версию клиента
+  из страницы www.youtube.com (как ClientIdResolver для SoundCloud).
+- **Честно**: YouTube-поиск не гарантированно работает одинаково во всех
+  регионах и его нельзя проверить оффлайн; канал сборки — это best-effort.
+- URL экстрактора — это endpoint, возвращающий direct stream-URL,
+  контракт: `POST {"url": watchURL}` → `{"streamUrl": "..."}`
+  (например, Piped/yt-dlp wrapper).
+
 ## Зависимости
 
 `http`, `just_audio`, `audio_session`, `provider`, `cached_network_image`

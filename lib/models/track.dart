@@ -1,11 +1,15 @@
-/// A single music track returned from the SoundCloud search API.
+/// A single track returned by a music source (SoundCloud or YouTube).
 class Track {
-  final int id;
+  /// Stable id from the source (SoundCloud id as digits, or YouTube videoId).
+  final String id;
   final String title;
   final String artist;
   final String? artworkUrl;
   final int durationMs;
   final String? permalinkUrl;
+
+  /// Where the track came from: 'soundcloud' (default) or 'youtube'.
+  final String source;
 
   const Track({
     required this.id,
@@ -14,7 +18,10 @@ class Track {
     this.artworkUrl,
     required this.durationMs,
     this.permalinkUrl,
+    this.source = 'soundcloud',
   });
+
+  bool get isYouTube => source == 'youtube';
 
   /// Builds a [Track] from a SoundCloud `/tracks` search result item.
   factory Track.fromJson(Map<String, dynamic> json) {
@@ -23,12 +30,34 @@ class Track {
     final rawArtist = (user?['username'] as String?)?.trim();
 
     return Track(
-      id: json['id'] as int,
+      id: json['id'].toString(),
       title: (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : 'Unknown track',
       artist: (rawArtist != null && rawArtist.isNotEmpty) ? rawArtist : 'Unknown artist',
       artworkUrl: json['artwork_url'] as String?,
       durationMs: (json['duration'] as num?)?.round() ?? 0,
       permalinkUrl: json['permalink_url'] as String?,
+      source: 'soundcloud',
+    );
+  }
+
+  /// Builds a YouTube track from a parsed InnerTube video object.
+  ///
+  /// [id] is the YouTube videoId.
+  factory Track.youtube({
+    required String id,
+    required String title,
+    required String artist,
+    String? artworkUrl,
+    required int durationMs,
+  }) {
+    return Track(
+      id: id,
+      title: title,
+      artist: artist,
+      artworkUrl: artworkUrl,
+      durationMs: durationMs,
+      permalinkUrl: 'https://www.youtube.com/watch?v=$id',
+      source: 'youtube',
     );
   }
 
@@ -45,8 +74,8 @@ class Track {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Track && other.id == id;
+      identical(this, other) || other is Track && other.id == id && other.source == source;
 
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => Object.hash(id, source);
 }
