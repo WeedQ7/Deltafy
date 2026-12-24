@@ -41,19 +41,18 @@ class PlayerService extends ChangeNotifier {
       // audio_session may be limited on some platforms; ignore.
     }
 
+    // Note: just_audio 0.10 moved playback errors to errorStream (the old
+    // playbackEventStream onError no longer fires).
     _player.playerStateStream.listen((state) {
       _isBuffering = state.processingState == ProcessingState.loading ||
           state.processingState == ProcessingState.buffering;
       notifyListeners();
     });
 
-    _player.playbackEventStream.listen(
-      (_) {},
-      onError: (Object e, _) {
-        _error = e.toString();
-        notifyListeners();
-      },
-    );
+    _player.errorStream.listen((error) {
+      _error = error.toString();
+      notifyListeners();
+    });
   }
 
   /// Plays [track]. If it is already the current track, toggles play/pause.

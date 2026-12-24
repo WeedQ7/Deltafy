@@ -138,3 +138,10 @@ cooldown после неудачной попытки). Если резолв н
 
 `http`, `just_audio`, `audio_session`, `provider`, `cached_network_image`
 (+ `shelf` для dev-прокси).
+
+Тулчейн: **Flutter 3.50.3** (Dart SDK), `flutter pub get` должен резолвиться
+на этой версии. CI пинит ту же версию в `.github/workflows/*.yml`.
+
+> Замечание по тулчейну: `just_audio` 0.9.x несовместим с Flutter >=3.27
+> (минимальный Flutter для 0.9.x — ниже), поэтому используй 0.10.6+. Старые
+> `flutter` (3.27.x) в CI тянут 0.9.x и `flutter pub get` падает.
