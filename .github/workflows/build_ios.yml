@@ -1,0 +1,54 @@
+name: Build iOS (unsigned IPA)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build unsigned .ipa
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.1"
+          channel: "stable"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # The iOS folder is intentionally git-ignored. Generate it on the fly so
+      # the signing-less build works without committing Xcode project files.
+      - name: Ensure iOS project exists
+        run: flutter create --platforms=ios .
+
+      # Build an UNSIGNED app bundle (CODE_SIGNING_ALLOWED=NO). No provisioning
+      # profile / team required — perfect for sideload / local testing.
+      - name: Build unsigned iOS app
+        run: flutter build ios --no-codesign --release
+
+      # Package the .app into a standards-compliant unsigned .ipa
+      # (a zip with a top-level Payload/ folder).
+      - name: Package unsigned IPA
+        run: |
+          cd build/ios
+          rm -rf Payload
+          mkdir -p Payload
+          cp -r iphoneos/Runner.app Payload/
+          zip -r DeltaSound.ipa Payload
+          rm -rf Payload
+          cd -
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-sound-ios-ipa
+          path: build/ios/DeltaSound.ipa
+          if-no-files-found: error

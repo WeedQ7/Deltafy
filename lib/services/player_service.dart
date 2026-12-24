@@ -1,0 +1,123 @@
+import 'dart:async';
+import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:delta_sound/models/track.dart';
+import 'package:delta_sound/services/soundcloud_service.dart';
+
+/// App-wide audio player.
+///
+/// Wraps `just_audio` + `audio_session`, exposes a tiny reactive surface
+/// (current track, playing state, buffering, position/duration streams) and
+/// guarantees a non-null stream URL before playback starts.
+class PlayerService extends ChangeNotifier {
+  PlayerService({SoundCloudService? soundCloud})
+      : _soundCloud = soundCloud ?? SoundCloudService();
+
+  final SoundCloudService _soundCloud;
+  final AudioPlayer _player = AudioPlayer();
+  AudioSession? _session;
+
+  Track? _currentTrack;
+  bool _isBuffering = false;
+  String? _error;
+
+  Track? get currentTrack => _currentTrack;
+  bool get isPlaying => _player.playing;
+  bool get isBuffering => _isBuffering;
+  String? get error => _error;
+
+  AudioPlayer get player => _player;
+  Stream<Duration> get positionStream => _player.positionStream;
+  Stream<Duration?> get durationStream => _player.durationStream;
+  Duration? get duration => _player.duration;
+
+  Future<void> init() async {
+    try {
+      _session = await AudioSession.instance;
+      // Configure as a music session so iOS/Web behave like a media player.
+      await _session?.configure(const AudioSessionConfiguration.music());
+    } catch (_) {
+      // audio_session may be limited on some platforms; ignore.
+    }
+
+    _player.playerStateStream.listen((state) {
+      _isBuffering = state.processingState == ProcessingState.loading ||
+          state.processingState == ProcessingState.buffering;
+      notifyListeners();
+    });
+
+    _player.playbackEventStream.listen(
+      (_) {},
+      onError: (Object e, _) {
+        _error = e.toString();
+        notifyListeners();
+      },
+    );
+  }
+
+  /// Plays [track]. If it is already the current track, toggles play/pause.
+  Future<void> playTrack(Track track) async {
+    try {
+      _error = null;
+
+      if (_currentTrack?.id == track.id) {
+        await togglePlay();
+        return;
+      }
+
+      _currentTrack = track;
+      _isBuffering = true;
+      notifyListeners();
+
+      final streamUrl = await _soundCloud.resolveStreamUrl(track);
+      // Defensive: never feed a null/empty URI to just_audio.
+      if (streamUrl.isEmpty) {
+        throw const SoundCloudException('Empty stream URL.');
+      }
+
+      // Activate the audio session (required on iOS/Web before playback).
+      try {
+        await _session?.setActive(true);
+      } catch (_) {}
+
+      await _player.setUrl(streamUrl, preload: true);
+      await _player.play();
+    } catch (e) {
+      _error = 'Playback failed: $e';
+      _isBuffering = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> togglePlay() async {
+    if (_currentTrack == null) return;
+    if (_player.playing) {
+      await _player.pause();
+    } else {
+      try {
+        await _session?.setActive(true);
+      } catch (_) {}
+      await _player.play();
+    }
+    notifyListeners();
+  }
+
+  Future<void> seek(Duration position) async {
+    await _player.seek(position);
+  }
+
+  Future<void> stop() async {
+    await _player.stop();
+    _currentTrack = null;
+    _error = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    _soundCloud.dispose();
+    super.dispose();
+  }
+}

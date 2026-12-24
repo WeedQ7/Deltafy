@@ -1,0 +1,64 @@
+name: Build & Deploy Web
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    name: Build web bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.1"
+          channel: "stable"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # base-href matches a GitHub *project* Pages site (https://<user>.github.io/<repo>/).
+      # For a user/org Pages site set: --base-href "/"
+      - name: Build web
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - name: Upload downloadable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: delta-sound-web
+          path: build/web
+          if-no-files-found: error
+
+      # Only uploaded when Pages is explicitly enabled (repo Settings > Pages,
+      # or set repo variable ENABLE_PAGES=true). Keeps the build job green
+      # even if Pages is not configured.
+      - name: Upload Pages artifact
+        if: ${{ vars.ENABLE_PAGES == 'true' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build-web
+    if: ${{ vars.ENABLE_PAGES == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
