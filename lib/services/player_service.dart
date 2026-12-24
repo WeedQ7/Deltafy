@@ -1,101 +1,186 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:delta_sound/models/track.dart';
 import 'package:delta_sound/services/soundcloud_service.dart';
-import 'package:delta_sound/services/youtube_service.dart';
 
-/// App-wide audio player.
+/// App-wide audio player + shared playback queue.
 ///
-/// Wraps `just_audio` + `audio_session`, exposes a tiny reactive surface
-/// (current track, playing state, buffering, position/duration streams) and
-/// guarantees a non-null stream URL before playback starts.
+/// Wraps `just_audio` + `audio_session`, and exposes the whole playback
+/// surface to the UI: current track, queue navigation (next/previous/shuffle/
+/// repeat), speed preset, volume, history, favorites, buffering/errors.
 class PlayerService extends ChangeNotifier {
-  PlayerService({SoundCloudService? soundCloud, YouTubeService? youtube})
+  PlayerService({SoundCloudService? soundCloud, Random? random})
       : _soundCloud = soundCloud ?? SoundCloudService(),
-        _youtube = youtube ?? YouTubeService();
+        _random = random ?? Random();
 
   final SoundCloudService _soundCloud;
-  final YouTubeService _youtube;
+  final Random _random;
   final AudioPlayer _player = AudioPlayer();
   AudioSession? _session;
 
-  Track? _currentTrack;
+  List<Track> _queue = const <Track>[];
+  int? _currentIndex;
+  bool _shuffle = false;
+  bool _repeat = false;
+  double _speed = 1.0;
+  double _volume = 1.0;
   bool _isBuffering = false;
   String? _error;
+  List<Track> _history = const <Track>[];
+  final Set<String> _favoritesIds = <String>{};
 
-  Track? get currentTrack => _currentTrack;
+  // ── Getters ──────────────────────────────────────────────────────────────
+
+  AudioPlayer get player => _player;
+  List<Track> get queue => _queue;
+  int? get currentIndex => _currentIndex;
+
+  Track? get currentTrack => _currentIndex != null &&
+          _currentIndex! >= 0 &&
+          _currentIndex! < _queue.length
+      ? _queue[_currentIndex!]
+      : null;
+
   bool get isPlaying => _player.playing;
   bool get isBuffering => _isBuffering;
   String? get error => _error;
 
-  AudioPlayer get player => _player;
+  bool get shuffle => _shuffle;
+  bool get repeat => _repeat;
+  double get speed => _speed;
+  double get volume => _volume;
+
+  /// Recently played tracks (the most recently played first).
+  List<Track> get history => _history;
+  Set<String> get favoritesIds => Set.unmodifiable(_favoritesIds);
+
+  bool isFavorite(Track track) => _favoritesIds.contains(track.id);
+
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
   Duration? get duration => _player.duration;
+  Duration get position => _player.position;
+
+  // ── Lifecycle ────────────────────────────────────────────────────────────
 
   Future<void> init() async {
     try {
       _session = await AudioSession.instance;
-      // Configure as a music session so iOS/Web behave like a media player.
       await _session?.configure(const AudioSessionConfiguration.music());
     } catch (_) {
       // audio_session may be limited on some platforms; ignore.
     }
 
-    // Note: just_audio 0.10 moved playback errors to errorStream (the old
-    // playbackEventStream onError no longer fires).
     _player.playerStateStream.listen((state) {
-      _isBuffering = state.processingState == ProcessingState.loading ||
-          state.processingState == ProcessingState.buffering;
+      _isBuffering =
+          state.processingState == ProcessingState.loading ||
+              state.processingState == ProcessingState.buffering;
+      if (state.processingState == ProcessingState.completed) {
+        _autoAdvance();
+      }
       notifyListeners();
     });
 
-    _player.errorStream.listen((error) {
-      _error = error.toString();
+    // Note: just_audio 0.10 reports playback errors via errorStream.
+    _player.errorStream.listen((err) {
+      _isBuffering = false;
+      _error =
+          'Не удалось воспроизвести трек. Попробуйте другой трек или проверьте сеть';
       notifyListeners();
     });
   }
 
-  /// Plays [track]. If it is already the current track, toggles play/pause.
-  Future<void> playTrack(Track track) async {
-    try {
-      _error = null;
-
-      if (_currentTrack?.id == track.id) {
-        await togglePlay();
-        return;
-      }
-
-      _currentTrack = track;
-      _isBuffering = true;
+  void _autoAdvance() {
+    if (_repeat) {
+      _seekAndPlay(Duration.zero);
+      return;
+    }
+    final nextIdx = _currentIndex == null ? null : _currentIndex! + 1;
+    if (_currentIndex != null && nextIdx != null && nextIdx < _queue.length) {
+      next();
+    } else {
+      // End of queue, repeat off — stop cleanly.
+      _player.stop();
       notifyListeners();
+    }
+  }
 
-      final streamUrl = track.isYouTube
-          ? await _youtube.resolveStreamUrl(track) ?? ''
-          : await _soundCloud.resolveStreamUrl(track);
-      // Defensive: never feed a null/empty URI to just_audio.
-      if (streamUrl.isEmpty) {
-        throw const SoundCloudException('Empty stream URL.');
-      }
-
-      // Activate the audio session (required on iOS/Web before playback).
-      try {
-        await _session?.setActive(true);
-      } catch (_) {}
-
-      await _player.setUrl(streamUrl, preload: true);
+  Future<void> _seekAndPlay(Duration pos) async {
+    try {
+      await _player.seek(pos);
       await _player.play();
-    } catch (e) {
-      _error = 'Не удалось воспроизвести трек. Попробуйте другой трек или проверьте сеть';
+    } catch (_) {}
+  }
+
+  // ── Playback ─────────────────────────────────────────────────────────────
+
+  /// Plays [track]. When [queue] is provided it becomes the active queue
+  /// with [track] at the given position (search results case).
+  Future<void> playTrack(Track track, {List<Track>? queue}) async {
+    final previouslyCurrentId = currentTrack?.id;
+
+    if (queue != null) {
+      _queue = queue;
+      _currentIndex = _queue.indexOf(track);
+      if (_currentIndex < 0) _currentIndex = 0;
+    } else {
+      _currentIndex = _queue.indexOf(track);
+      if (_currentIndex < 0) {
+        _queue = [track];
+        _currentIndex = 0;
+      }
+    }
+
+    // Same track tapped again → toggle play/pause.
+    if (previouslyCurrentId == track.id) {
+      await togglePlay();
+      return;
+    }
+
+    await _loadAndPlay(_queue[_currentIndex!]);
+  }
+
+  Future<void> _loadAndPlay(Track track) async {
+    _error = null;
+    _isBuffering = true;
+    _pushHistory(track);
+    notifyListeners();
+
+    // Candidate client IDs, in preference order (live + active + static).
+    final candidates = await _soundCloud.orderedCandidates();
+    Object? lastError;
+    try {
+      for (final clientId in candidates) {
+        try {
+          final url = _soundCloud.buildStreamUrl(track, clientId);
+          await _player.setUrl(url, preload: true);
+          // Keep speed/volume across tracks.
+          await _player.setSpeed(_speed);
+          await _player.setVolume(_volume);
+          await _player.play();
+          return;
+        } on Object catch (e) {
+          // Stream is dead for this key — mark it unusable and try the next.
+          _soundCloud.markClientIdUnusable(clientId);
+          lastError = e;
+        }
+      }
+      throw lastError ?? const SoundCloudException('All client IDs failed.');
+    } catch (_) {
+      _isBuffering = false;
+      _error =
+          'Не удалось воспроизвести трек. Попробуйте другой трек или проверьте сеть';
+    } finally {
       _isBuffering = false;
       notifyListeners();
     }
   }
 
   Future<void> togglePlay() async {
-    if (_currentTrack == null) return;
+    if (currentTrack == null) return;
     if (_player.playing) {
       await _player.pause();
     } else {
@@ -109,6 +194,80 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> seek(Duration position) async {
     await _player.seek(position);
+    notifyListeners();
+  }
+
+  Future<void> next() async {
+    if (_queue.isEmpty || _currentIndex == null) return;
+    int target;
+    if (_shuffle && _queue.length > 1) {
+      int n;
+      do {
+        n = _random.nextInt(_queue.length);
+      } while (n == _currentIndex);
+      target = n;
+    } else {
+      target = (_currentIndex! + 1) % _queue.length;
+    }
+    _currentIndex = target;
+    await _loadAndPlay(_queue[target]);
+  }
+
+  Future<void> previous() async {
+    if (_queue.isEmpty || _currentIndex == null) return;
+    if (_player.position > const Duration(seconds: 3)) {
+      await _player.seek(Duration.zero);
+      notifyListeners();
+      return;
+    }
+    final target =
+        _currentIndex! <= 0 ? _queue.length - 1 : _currentIndex! - 1;
+    _currentIndex = target;
+    await _loadAndPlay(_queue[target]);
+  }
+
+  void toggleShuffle() {
+    _shuffle = !_shuffle;
+    notifyListeners();
+  }
+
+  void toggleRepeat() {
+    _repeat = !_repeat;
+    notifyListeners();
+  }
+
+  Future<void> setSpeed(double value) async {
+    _speed = value.clamp(0.3, 2.0);
+    try {
+      await _player.setSpeed(_speed);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> setVolume(double value) async {
+    _volume = value.clamp(0.0, 1.0);
+    try {
+      await _player.setVolume(_volume);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Adds [track] to the end of the active queue when it is not already
+  /// there. Shown as a snackbar confirmation by the caller.
+  void enqueue(Track track) {
+    if (_queue.contains(track)) return;
+    _queue = [..._queue, track];
+    notifyListeners();
+  }
+
+  void toggleFavorite(Track track) {
+    if (!_favoritesIds.remove(track.id)) _favoritesIds.add(track.id);
+    notifyListeners();
+  }
+
+  void _pushHistory(Track track) {
+    _history.removeWhere((t) => t.id == track.id);
+    _history = [track, ..._history].take(15).toList();
   }
 
   /// Clears the last playback error without logging the player out —
@@ -121,7 +280,6 @@ class PlayerService extends ChangeNotifier {
 
   Future<void> stop() async {
     await _player.stop();
-    _currentTrack = null;
     _error = null;
     notifyListeners();
   }

@@ -9,7 +9,7 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: AppColors.background,
     canvasColor: AppColors.background,
     primaryColor: AppColors.primary,
-    dividerColor: Colors.white10,
+    cardColor: AppColors.surface,
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -21,12 +21,15 @@ ThemeData buildAppTheme() {
       ),
     ),
     textTheme: const TextTheme(
-      bodyMedium: TextStyle(color: AppColors.textPrimary),
-      bodySmall: TextStyle(color: AppColors.textSecondary),
+      bodyLarge: TextStyle(color: AppColors.textPrimary, fontSize: 16),
+      bodyMedium: TextStyle(color: AppColors.textPrimary, fontSize: 14),
+      bodySmall: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+      titleMedium: TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
+      headlineSmall: TextStyle(color: AppColors.textPrimary, fontSize: 22, fontWeight: FontWeight.bold),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: AppColors.primary,
-      inactiveTrackColor: AppColors.textSecondary.withValues(alpha: 0.3),
+      inactiveTrackColor: AppColors.textSecondary.withValues(alpha: 0.25),
       thumbColor: Colors.white,
       overlayColor: AppColors.primary.withValues(alpha: 0.2),
       trackHeight: 4,

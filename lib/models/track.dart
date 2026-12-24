@@ -1,15 +1,12 @@
-/// A single track returned by a music source (SoundCloud or YouTube).
+/// A single track returned by SoundCloud.
 class Track {
-  /// Stable id from the source (SoundCloud id as digits, or YouTube videoId).
+  /// Stable id from the source (SoundCloud numeric id as a digit string).
   final String id;
   final String title;
   final String artist;
   final String? artworkUrl;
   final int durationMs;
   final String? permalinkUrl;
-
-  /// Where the track came from: 'soundcloud' (default) or 'youtube'.
-  final String source;
 
   const Track({
     required this.id,
@@ -18,10 +15,7 @@ class Track {
     this.artworkUrl,
     required this.durationMs,
     this.permalinkUrl,
-    this.source = 'soundcloud',
   });
-
-  bool get isYouTube => source == 'youtube';
 
   /// Builds a [Track] from a SoundCloud `/tracks` search result item.
   factory Track.fromJson(Map<String, dynamic> json) {
@@ -36,28 +30,6 @@ class Track {
       artworkUrl: json['artwork_url'] as String?,
       durationMs: (json['duration'] as num?)?.round() ?? 0,
       permalinkUrl: json['permalink_url'] as String?,
-      source: 'soundcloud',
-    );
-  }
-
-  /// Builds a YouTube track from a parsed InnerTube video object.
-  ///
-  /// [id] is the YouTube videoId.
-  factory Track.youtube({
-    required String id,
-    required String title,
-    required String artist,
-    String? artworkUrl,
-    required int durationMs,
-  }) {
-    return Track(
-      id: id,
-      title: title,
-      artist: artist,
-      artworkUrl: artworkUrl,
-      durationMs: durationMs,
-      permalinkUrl: 'https://www.youtube.com/watch?v=$id',
-      source: 'youtube',
     );
   }
 
@@ -74,8 +46,8 @@ class Track {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Track && other.id == id && other.source == source;
+      identical(this, other) || other is Track && other.id == id;
 
   @override
-  int get hashCode => Object.hash(id, source);
+  int get hashCode => id.hashCode;
 }
