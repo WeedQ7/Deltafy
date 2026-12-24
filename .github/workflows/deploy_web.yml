@@ -19,7 +19,7 @@ jobs:
       - name: Setup Flutter
         uses: flutter-actions/setup-flutter@v4
         with:
-          version: "3.27.1"
+          version: "3.50.3"
           channel: "stable"
 
       - name: Install dependencies
