@@ -38,7 +38,7 @@ jobs:
       - name: Package DeltaSound-Windows.zip
         shell: pwsh
         run: |
-          $src = Join-Path 'build/windows/x64/runner/Release'
+          $src = 'build/windows/x64/runner/Release'
           $zip = 'build/DeltaSound-Windows.zip'
           if (-not (Test-Path $src)) { throw "Release folder not found: $src" }
           Compress-Archive -Path "$src/*" -DestinationPath $zip -Force
