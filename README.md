@@ -116,6 +116,10 @@ cooldown после неудачной попытки). Если резолв н
   `flutter build ipa` требует macOS/Xcode-подписывание, поэтому оно не используется.
   Артефакт `delta-sound-ios-ipa` доступен в Actions → Artifacts (сайдлоад /
   тесты без App Store, подпись/профиль не нужны).
+- **`.github/workflows/build_windows.yml`** — на `windows-latest` генерирует
+  Windows-платформу, собирает релиз (`flutter build windows --release`) и
+  упаковывает `build/windows/x64/runner/Release` в `DeltaSound-Windows.zip`.
+  Артефакт `DeltaSound-Windows` в Actions → Artifacts — запускай `DeltaSound.exe`.
 - **`.github/workflows/deploy_web.yml`** — собирает web-бандл (`flutter build
   web --release --base-href "/<repo>/"`), загружает артефакт `delta-sound-web`
   и **всегда** публикует его на GitHub Pages (в ветке `main` / при ручном
@@ -133,6 +137,28 @@ cooldown после неудачной попытки). Если резолв н
 > `WEB_PROXY_URL` (Settings → Secrets and variables → Actions → Variables),
 > например `http://<хост>:8080` или публичный `corsproxy.io`. Без переменной
 > бандл соберётся, но Web-поиск упрётся в CORS — звук через search невозможен.
+
+## Windows Desktop
+
+Windows-платформа **не коммитится** (`/windows/` в `.gitignore`), так же как
+`ios/`, `android/` и другие: она генерируется в CI командой
+`flutter create --platforms=windows .` перед сборкой.
+
+`just_audio` требует Windows-бэкенд: добавлен `just_audio_windows` (WinRT
+MediaPlayer) — без него на Windows сборка аудио не работает.
+
+Сборка через workflow `.github/workflows/build_windows.yml`:
+`flutter build windows --release` → zip `build/windows/x64/runner/Release`
+→ артефакт `DeltaSound-Windows` (`DeltaSound-Windows.zip`), содержит готовый
+`DeltaSound.exe` для запуска на ПК.
+
+## Запуск на Windows
+
+```bat
+flutter pub get
+flutter run -d windows    # отладочная сборка
+flutter build windows --release   # релиз в build/windows/x64/runner/Release
+```
 
 ## Зависимости
 
