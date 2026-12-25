@@ -3,76 +3,49 @@ import 'dart:io';
 /// Optional, honest TLS-inspection (corporate VPN) support.
 ///
 /// This NEVER disables certificate validation globally. It only *extends*
-/// the default trust rules: when the peer certificate's issuer matches a
-/// PEM CA file you explicitly configure, the certificate is accepted.
+/// the default trust rules: when the file pointed at by
+/// `--dart-define=VPN_CA_FILE=<path>` is provided, the CA certificates
+/// inside it (PEM format) are added to the default trust store.
 /// Every other certificate is validated by the OS trust store as usual.
 ///
-/// Configure at run time, e.g.:
-///
-/// ```bash
-/// flutter run -d windows --dart-define=VPN_CA_FILE=/path/to/vpn-ca.pem
-/// ```
-///
-/// The file may contain one or more PEM-encoded certificates (a single CA
-/// per app build is typical). If the flag is unset, the file is unreadable,
-/// or it contains nothing parseable, the override is a no-op — the app
-/// behaves exactly like the default (everything fails as it would without
-/// this class).
-///
-/// The trusted issuer subjects are captured once at install time; nothing
-/// is cached on disk or in the app.
+/// If the flag is unset, or the file is unreadable/empty, the override is
+/// a no-op — the app behaves exactly like the default (everything fails
+/// exactly as stock Flutter).
 class SafeHttpOverrides {
   static void install() {
-    final trustedIssuerSubjects = _loadTrustedIssuerSubjects();
-    HttpOverrides.global = _TrustingOverrides(trustedIssuerSubjects);
+    final caBytes = _loadCaBytes();
+    HttpOverrides.global = _TrustingOverrides(caBytes);
   }
 
-  static List<String> _loadTrustedIssuerSubjects() {
+  static List<int>? _loadCaBytes() {
     final path = String.fromEnvironment('VPN_CA_FILE');
-    if (path.isEmpty) return const [];
+    if (path.isEmpty) return null;
     try {
       final file = File(path);
-      if (!file.existsSync()) return const [];
-      final pem = file.readAsStringSync();
-      if (!pem.contains('BEGIN CERTIFICATE')) return const [];
-      final subjects = <String>{};
-      final regex = RegExp(
-        r'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----',
-        dotAll: true,
-      );
-      for (final match in regex.allMatches(pem)) {
-        try {
-          final cert = X509Certificate.fromPEM(match.group(0)!);
-          if (cert.issuer.isNotEmpty) subjects.add(cert.issuer);
-        } on Object catch (_) {
-          // Skip unparsable block; keep the rest.
-        }
-      }
-      return subjects.toList();
+      if (!file.existsSync()) return null;
+      final bytes = file.readAsBytesSync();
+      return bytes.isEmpty ? null : bytes;
     } on Object catch (_) {
-      return const [];
+      return null;
     }
   }
 }
 
-/// Trusts a certificate only when its issuer matches one of the configured
-/// VPN CA issuers. Returning `false` (or no override at all) means the
-/// default OS trust rules apply — exactly the same as stock Flutter.
+/// Adds the configured CA certificates to a default-trusted context.
+/// Only affects connections created after install() — requests made
+/// through the normal http client (package:http / IOClient) use this.
 class _TrustingOverrides extends HttpOverrides {
-  _TrustingOverrides(this._trustedIssuerSubjects);
+  _TrustingOverrides(this._caBytes);
 
-  final List<String> _trustedIssuerSubjects;
+  final List<int>? _caBytes;
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    final client = super.createHttpClient(context);
-    if (_trustedIssuerSubjects.isEmpty) return client;
-    client.badCertificateCallback = (cert, host, port) {
-      for (final subject in _trustedIssuerSubjects) {
-        if (cert.issuer == subject) return true;
-      }
-      return false;
-    };
-    return client;
+    if (_caBytes == null) {
+      return HttpClient(); // default stock behaviour
+    }
+    final ctx = SecurityContext(withTrustedRoots: true)
+      ..setTrustedCertificatesBytes(_caBytes!);
+    return HttpClient(context: ctx);
   }
 }

@@ -66,8 +66,8 @@ class SettingsScreen extends StatelessWidget {
                     for (final p in SpeedPreset.values)
                       _SpeedChip(
                         preset: p,
-                        selected: (player.speed - p.speed).abs() < 0.01,
-                        onTap: () => player.setSpeed(p.speed),
+                        selected: (player.speed - p.factor).abs() < 0.01,
+                        onTap: () => player.setSpeed(p.factor),
                       ),
                   ],
                 ),
@@ -167,7 +167,7 @@ class _SpeedChip extends StatelessWidget {
           ),
         ),
         child: Text(
-          '${preset.title} · ${preset.speed}x',
+          '${preset.title} · ${preset.factor}x',
           style: TextStyle(
             color: selected ? Colors.black : AppColors.textSecondary,
             fontWeight: FontWeight.w700,

@@ -28,7 +28,7 @@ class TrackGridCard extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [color, Color.fromRGBO(color.r, color.g, color.b, 0.6)],
+            colors: [color, color.withValues(alpha: 0.6)],
           ),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.tileBorder),

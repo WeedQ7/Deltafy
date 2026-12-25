@@ -9,9 +9,9 @@ enum SpeedPreset {
   defaultPreset(1.0, 'Default', '1.0x — normal'),
   speed(1.2, 'Speed', '1.2x — uptempo');
 
-  const SpeedPreset(this.speed, this.title, this.caption);
+  const SpeedPreset(this.factor, this.title, this.caption);
 
-  final double speed;
+  final double factor;
   final String title;
   final String caption;
 }
@@ -38,7 +38,7 @@ class SpeedPopup extends StatelessWidget {
         side: const BorderSide(color: Color.fromRGBO(255, 255, 255, 0.08)),
       ),
       elevation: 8,
-      onSelected: (preset) => player.setSpeed(preset.speed),
+      onSelected: (preset) => player.setSpeed(preset.factor),
       itemBuilder: (context) => SpeedPreset.values.map((p) {
         final selected = current == p;
         return PopupMenuItem<SpeedPreset>(
@@ -51,7 +51,7 @@ class SpeedPopup extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${p.title} (${p.speed.toStringAsFixed(2).replaceAll(RegExp(r'0$'), '')}x)',
+                      '${p.title} (${p.factor.toStringAsFixed(2).replaceAll(RegExp(r'0$'), '')}x)',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -79,7 +79,7 @@ class SpeedPopup extends StatelessWidget {
 
   SpeedPreset _presetFor(double speed) {
     for (final p in SpeedPreset.values) {
-      if ((speed - p.speed).abs() < 0.01) return p;
+      if ((speed - p.factor).abs() < 0.01) return p;
     }
     return SpeedPreset.defaultPreset;
   }
@@ -88,7 +88,7 @@ class SpeedPopup extends StatelessWidget {
 /// Label shown next to the queue preset button.
 String currentSpeedLabel(PlayerService player) {
   for (final p in SpeedPreset.values) {
-    if ((player.speed - p.speed).abs() < 0.01) return p.title;
+    if ((player.speed - p.factor).abs() < 0.01) return p.title;
   }
   return 'Default';
 }

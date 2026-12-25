@@ -113,14 +113,14 @@ class _CycleSpeedButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final preset = SpeedPreset.values.firstWhere(
-      (p) => (player.speed - p.speed).abs() < 0.01,
+      (p) => (player.speed - p.factor).abs() < 0.01,
       orElse: () => SpeedPreset.defaultPreset,
     );
     return InkWell(
       onTap: () {
         final i = SpeedPreset.values.indexOf(preset);
         final next = SpeedPreset.values[(i + 1) % SpeedPreset.values.length];
-        player.setSpeed(next.speed);
+        player.setSpeed(next.factor);
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
