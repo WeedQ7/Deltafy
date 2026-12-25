@@ -15,7 +15,7 @@ class DsPPopup extends StatelessWidget {
     final dsp = context.watch<DsPService>();
 
     return PopupMenuButton<DsPPreset>(
-      icon: Icon(Icons.graphic_eq_rounded, size: iconSize),
+      icon: Icon(Icons.tune_rounded, size: iconSize),
       tooltip: 'DSP-пресеты',
       color: const Color(0xFF1E1E24),
       shape: RoundedRectangleBorder(

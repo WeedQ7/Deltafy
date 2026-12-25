@@ -285,6 +285,17 @@ class PlayerService extends ChangeNotifier {
     _history = [track, ..._history].take(15).toList();
   }
 
+  /// Clears the whole queue and stops playback (the queue is empty).
+  Future<void> clearQueue() async {
+    _queue = const <Track>[];
+    _currentIndex = null;
+    try {
+      await _player.stop();
+    } catch (_) {}
+    _error = null;
+    notifyListeners();
+  }
+
   /// Clears the last playback error without logging the player out —
   /// safe to call from a UI listener that reacts to [error].
   void clearError() {

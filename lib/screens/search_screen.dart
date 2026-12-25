@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:delta_sound/data/curated_tracks.dart';
 import 'package:delta_sound/services/multi_source_service.dart';
 import 'package:delta_sound/services/search_session.dart';
+import 'package:delta_sound/services/player_service.dart';
 import 'package:delta_sound/theme/app_colors.dart';
 import 'package:delta_sound/widgets/search_bar.dart';
 import 'package:delta_sound/widgets/track_list_item.dart';
 
 /// Search tab — SoundCloud results with a source selector.
 ///
-/// Search state is shared via [SearchSession] so Home/Library cards can
-/// kick off a search and land the user right back here.
+/// The [SearchSession] is shared so Home/Library cards can kick off a
+/// search and land the user right back here.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.autofocus = true});
 
@@ -20,6 +22,28 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  bool _reserve = false;
+  bool _playing = false;
+
+  Future<void> _playCurated(CuratedTrack curated) async {
+    if (_playing) return;
+    _playing = true;
+    final search = context.read<SearchSession>();
+    final player = context.read<PlayerService>();
+    try {
+      await search.run(curated.query);
+      final tracks = search.tracks;
+      if (!mounted) return;
+      if (tracks.isNotEmpty) {
+        player.playTrack(tracks.first, queue: tracks);
+      }
+    } catch (_) {
+      // friendly state already shown by the search session
+    } finally {
+      _playing = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final search = context.watch<SearchSession>();
@@ -33,47 +57,67 @@ class _SearchScreenState extends State<SearchScreen> {
           onSubmitted: (q) => search.run(q),
         ),
         const SizedBox(height: 10),
-        _SourceSelector(sources: sources),
+        _SourceSelector(
+          sources: sources,
+          reserve: _reserve,
+          onSource: (SourceFilter filter) {
+            setState(() => _reserve = false);
+            sources.setFilter(filter);
+          },
+          onReserve: () => setState(() => _reserve = true),
+        ),
         const SizedBox(height: 10),
         Expanded(
-          child: _Body(search: search),
+          child: _reserve
+              ? _ReserveView(onPlay: _playCurated)
+              : _Body(search: search),
         ),
       ],
     );
   }
 }
 
-/// Source chips — SoundCloud is live; YouTube/VK are honestly unavailable.
+/// Source chips — [Все] [SoundCloud] [Резерв].
+///
+/// YouTube/VK are not offered (no honest public API — see the app docs).
 class _SourceSelector extends StatelessWidget {
-  const _SourceSelector({required this.sources});
+  const _SourceSelector({
+    required this.sources,
+    required this.reserve,
+    required this.onSource,
+    required this.onReserve,
+  });
 
   final MultiSourceService sources;
+  final bool reserve;
+  final ValueChanged<SourceFilter> onSource;
+  final VoidCallback onReserve;
 
-  static const _chips = <({SourceFilter filter, String label, bool available})>[
-    (filter: SourceFilter.all, label: 'Все', available: true),
-    (filter: SourceFilter.soundCloud, label: 'SoundCloud', available: true),
-    (filter: SourceFilter.youtube, label: 'YouTube', available: false),
-    (filter: SourceFilter.vk, label: 'VK', available: false),
-  ];
+  void _pick(SourceFilter filter) {
+    onSource(filter);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (final chip in _chips) ...[
-          _Chip(
-            label: chip.label,
-            selected: sources.filter == chip.filter,
-            enabled: chip.available,
-            onTap: chip.available
-                ? () => sources.setFilter(chip.filter)
-                : null,
-            note: chip.available
-                ? null
-                : 'Недоступен в этой сборке',
-          ),
-          const SizedBox(width: 8),
-        ],
+        _Chip(
+          label: 'Все',
+          selected: !reserve && sources.filter == SourceFilter.all,
+          onTap: () => _pick(SourceFilter.all),
+        ),
+        const SizedBox(width: 8),
+        _Chip(
+          label: 'SoundCloud',
+          selected: !reserve && sources.filter == SourceFilter.soundCloud,
+          onTap: () => _pick(SourceFilter.soundCloud),
+        ),
+        const SizedBox(width: 8),
+        _Chip(
+          label: 'Резерв',
+          selected: reserve,
+          onTap: onReserve,
+        ),
       ],
     );
   }
@@ -83,21 +127,18 @@ class _Chip extends StatelessWidget {
   const _Chip({
     required this.label,
     required this.selected,
-    required this.enabled,
     required this.onTap,
-    this.note,
   });
 
   final String label;
   final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
-  final String? note;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: enabled ? onTap : null,
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -112,23 +153,106 @@ class _Chip extends StatelessWidget {
                 : AppColors.tileBorder,
           ),
         ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Curated starter picks — shown for the [Резерв] chip. Each row resolves
+/// the real audio lazily through the SoundCloud chain on tap.
+class _ReserveView extends StatelessWidget {
+  const _ReserveView({required this.onPlay});
+
+  final Future<void> Function(CuratedTrack track) onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: curatedTracks.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final track = curatedTracks[i];
+        return _ReserveTile(
+          track: track,
+          onTap: () => onPlay(track),
+        );
+      },
+    );
+  }
+}
+
+class _ReserveTile extends StatelessWidget {
+  const _ReserveTile({required this.track, required this.onTap});
+
+  final CuratedTrack track;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.tile,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.tileBorder),
+        ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : (enabled ? AppColors.textSecondary : AppColors.textMuted),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.play_arrow, size: 20, color: AppColors.textPrimary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${track.genre} • ${track.artist}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (!enabled) ...[
-              const SizedBox(width: 6),
-              const Icon(Icons.lock_outline, size: 12, color: AppColors.textMuted),
-            ],
+            const SizedBox(width: 8),
+            Icon(
+              Icons.play_circle_fill_rounded,
+              size: 22,
+              color: AppColors.primary.withValues(alpha: 0.85),
+            ),
           ],
         ),
       ),
