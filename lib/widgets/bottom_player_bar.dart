@@ -8,6 +8,10 @@ import 'package:delta_sound/utils/format.dart';
 import 'package:delta_sound/widgets/cover.dart';
 import 'package:delta_sound/widgets/seek_bar.dart';
 import 'package:delta_sound/widgets/speed_popup.dart';
+import 'package:delta_sound/widgets/wave_button.dart';
+import 'package:delta_sound/widgets/dsp_popup.dart';
+import 'package:delta_sound/widgets/equalizer_indicator.dart';
+import 'package:delta_sound/widgets/lyrics_panel.dart';
 
 /// Bottom player bar — matte-dark blurred strip.
 ///
@@ -66,15 +70,24 @@ class _LeftCluster extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          currentTrack?.title ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                currentTrack?.title ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            if (player.isPlaying)
+                              const EqualizerIndicator(size: 14),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -94,6 +107,14 @@ class _LeftCluster extends StatelessWidget {
                     ),
             ),
             const SizedBox(width: 6),
+            if (currentTrack != null)
+              _IconToolButton(
+                icon: Icons.lyrics,
+                tooltip: 'Тексты песни',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const LyricsPanel()),
+                ),
+              ),
             if (currentTrack != null) ...[
               _ActionButton(
                 icon: Icons.add,
@@ -150,6 +171,30 @@ class _ActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       icon: Icon(icon, size: 18, color: active ? AppColors.primary : AppColors.textSecondary),
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      onPressed: onTap,
+    );
+  }
+}
+
+
+class _IconToolButton extends StatelessWidget {
+  const _IconToolButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon, size: 17, color: AppColors.textSecondary),
       tooltip: tooltip,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -364,6 +409,10 @@ class _RightCluster extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         const SpeedPopup(iconSize: 19),
+        const SizedBox(width: 6),
+        const DsPPopup(iconSize: 19),
+        const SizedBox(width: 6),
+        const WaveButton(size: 36),
         const SizedBox(width: 6),
         IconButton(
           icon: const Icon(Icons.fullscreen, size: 17),

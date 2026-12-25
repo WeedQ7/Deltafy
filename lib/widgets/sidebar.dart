@@ -35,11 +35,11 @@ class Sidebar extends StatelessWidget {
             child: Container(
               width: 38,
               height: 38,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF1DB954), Color(0xFF0E7A3F)],
+                  colors: [AppColors.primary, AppColors.primaryDark],
                 ),
               ),
               child: const Icon(Icons.waves, color: Colors.black, size: 22),
@@ -90,8 +90,8 @@ class Sidebar extends StatelessWidget {
               Container(
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
                     colors: [Color(0xFFFF9A5A), Color(0xFFE84393)],
                   ),
                   shape: BoxShape.circle,
@@ -107,8 +107,8 @@ class Sidebar extends StatelessWidget {
                 child: Container(
                   width: 13,
                   height: 13,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF1DB954),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
                     shape: BoxShape.circle,
                     border: Border.fromBorderSide(
                       BorderSide(color: Color(0xFF0C0C0E), width: 1.5),

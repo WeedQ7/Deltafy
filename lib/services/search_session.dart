@@ -1,16 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:delta_sound/models/track.dart';
-import 'package:delta_sound/services/soundcloud_service.dart';
+import 'package:delta_sound/services/multi_source_service.dart';
 
 /// Observable Search state, shared between the Like/Hero and Search tabs.
 ///
-/// Wrapping the [SoundCloudService] so the whole app searches through one
+/// Wraps the [MultiSourceService] so the whole app searches through one
 /// stateful source of truth: tracks, loading, error.
 class SearchSession extends ChangeNotifier {
-  SearchSession({required SoundCloudService soundCloud})
-      : _soundCloud = soundCloud;
+  SearchSession({required MultiSourceService sources})
+      : _sources = sources;
 
-  final SoundCloudService _soundCloud;
+  final MultiSourceService _sources;
 
   List<Track> tracks = const <Track>[];
   bool loading = false;
@@ -21,6 +21,10 @@ class SearchSession extends ChangeNotifier {
   /// Raw socket/TLS/API errors are never shown to the user.
   static const String friendlyErrorMessage =
       'Не удалось подключиться к источнику. Попробуйте другой запрос или проверьте сеть';
+
+  /// The friendly line shown when a source is not available in this build.
+  static const String unavailableMessage =
+      'Этот источник пока недоступен в этой сборке — выберите SoundCloud';
 
   /// Starts a new search for [query]. Throws nothing — all failures are
   /// represented as [error] + empty [tracks].
@@ -34,7 +38,9 @@ class SearchSession extends ChangeNotifier {
     notifyListeners();
 
     try {
-      tracks = await _soundCloud.search(q);
+      tracks = await _sources.search(q);
+    } on SourceAvailabilityException catch (_) {
+      error = unavailableMessage;
     } catch (_) {
       error = friendlyErrorMessage;
     } finally {

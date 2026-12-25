@@ -6,6 +6,7 @@ import 'package:delta_sound/services/search_session.dart';
 import 'package:delta_sound/theme/app_colors.dart';
 import 'package:delta_sound/utils/format.dart';
 import 'package:delta_sound/widgets/cover.dart';
+import 'package:delta_sound/widgets/wave_button.dart';
 import 'package:delta_sound/widgets/track_grid_card.dart';
 
 /// Home tab: hero banner + category grid (4 in a row) + recent tracks.
@@ -174,7 +175,15 @@ class _Hero extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 16),
-          _Actions(onPlay: onPlay, onSettings: onSettings),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const WaveButton(size: 42),
+              const SizedBox(height: 10),
+              _Actions(onPlay: onPlay, onSettings: onSettings),
+            ],
+          ),
         ],
       ),
     );

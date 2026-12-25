@@ -30,6 +30,12 @@ dependencies:
   # Covers with placeholder + caching.
   cached_network_image: ^3.4.1
 
+  # Decode artwork + sample its dominant color (adaptive background).
+  image: ^4.2.0
+
+  # Persists theme accent + proxy settings across restarts.
+  shared_preferences: ^2.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
