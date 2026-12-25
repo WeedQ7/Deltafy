@@ -8,11 +8,11 @@ import 'package:delta_sound/widgets/cover.dart';
 import 'package:delta_sound/widgets/equalizer_indicator.dart';
 import 'package:delta_sound/widgets/speed_popup.dart';
 
-/// Right queue sidebar — 280px wide, glass-ish card over the background.
+/// Right queue sidebar — 270px wide glass card.
 class QueueSidebar extends StatelessWidget {
   const QueueSidebar({super.key});
 
-  static const double width = 280;
+  static const double width = 270;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +32,7 @@ class QueueSidebar extends StatelessWidget {
         children: [
           // Header
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             child: Row(
               children: [
                 const Icon(Icons.queue_music_rounded,
@@ -213,12 +213,23 @@ class _QueueItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: isCurrent ? AppColors.tileStrong : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isCurrent
+                ? const Color.fromRGBO(255, 255, 255, 0.13)
+                : Colors.transparent,
+            width: 1,
+          ),
+        ),
         child: Row(
           children: [
-            Cover(url: track.displayArtwork, size: 40, radius: 6),
+            Cover(url: track.displayArtwork, size: 42, radius: 8),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -230,7 +241,9 @@ class _QueueItem extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isCurrent ? Colors.white : AppColors.textPrimary,
+                      color: isCurrent
+                          ? Colors.white
+                          : AppColors.textPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),

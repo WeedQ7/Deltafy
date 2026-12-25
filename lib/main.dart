@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:delta_sound/services/search_session.dart';
@@ -11,28 +12,34 @@ import 'package:delta_sound/widgets/app_shell.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Optional honest TLS support for VPN TLS-inspection (see SafeHttpOverrides).
-  // No-op on web/mobile; on Windows it trusts only the CA file configured
-  // via --dart-define=VPN_CA_FILE=<path>, never "trust everything".
+  // Optional, honest TLS-inspection (corporate VPN) support — never trusts
+  // everything globally. See SafeHttpOverrides.
   SafeHttpOverrides.install();
 
   // One shared SoundCloud client (so the working client ID is reused for
   // both search and stream resolution), one search session, and one player
-  // for the whole app.
+  // for the whole app. Everything is synchronous and non-blocking at start.
   final soundCloud = SoundCloudService();
   final search = SearchSession(soundCloud: soundCloud);
   final player = PlayerService(soundCloud: soundCloud)..init();
 
-  runApp(
-    MultiProvider(
-      providers: [
-        Provider<SoundCloudService>.value(value: soundCloud),
-        Provider<SearchSession>.value(value: search),
-        Provider<PlayerService>.value(value: player),
-      ],
-      child: const DeltaSoundApp(),
-    ),
-  );
+  // Zone guard: no network/plugin error can crash the app — it is logged
+  // and the UI just shows the friendly state (degraded content, empty
+  // list skeleton) instead of dying.
+  runZonedGuarded(() {
+    runApp(
+      MultiProvider(
+        providers: [
+          Provider<SoundCloudService>.value(value: soundCloud),
+          Provider<SearchSession>.value(value: search),
+          Provider<PlayerService>.value(value: player),
+        ],
+        child: const DeltaSoundApp(),
+      ),
+    );
+  }, (error, stack) {
+    debugPrint('Global error (app survived): $error');
+  });
 }
 
 class DeltaSoundApp extends StatelessWidget {

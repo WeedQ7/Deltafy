@@ -23,7 +23,7 @@ class BottomPlayerBar extends StatelessWidget {
     final track = player.currentTrack;
 
     return Container(
-      height: 80,
+      height: 82,
       decoration: BoxDecoration(
         color: const Color(0xE00E0E10),
         border: const Border(top: BorderSide(color: Color.fromRGBO(255, 255, 255, 0.08))),
@@ -168,8 +168,8 @@ class _CenterCluster extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = track != null;
     return SizedBox(
-      width: 520,
-      height: 66,
+      width: 500,
+      height: 68,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
