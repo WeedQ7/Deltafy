@@ -51,7 +51,6 @@ class _LeftCluster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasTrack = track != null;
     final currentTrack = track;
     return SizedBox(
       width: 320,

@@ -124,13 +124,15 @@ class PlayerService extends ChangeNotifier {
 
     if (queue != null) {
       _queue = queue;
-      _currentIndex = _queue.indexOf(track);
-      if (_currentIndex < 0) _currentIndex = 0;
+      final idx = _queue.indexOf(track);
+      _currentIndex = idx < 0 ? 0 : idx;
     } else {
-      _currentIndex = _queue.indexOf(track);
-      if (_currentIndex < 0) {
+      final idx = _queue.indexOf(track);
+      if (idx < 0) {
         _queue = [track];
         _currentIndex = 0;
+      } else {
+        _currentIndex = idx;
       }
     }
 

@@ -113,12 +113,11 @@ lib/
 tool/
   cors_proxy.dart
 web/
-.github/workflows/  # build_ios.yml, deploy_web.yml, build_windows.yml
+.github/workflows/  # build_windows.yml (only Windows CI)
 ```
 
 ## CI/CD
 
-- **`.github/workflows/build_ios.yml`** — неподписанный `.ipa` (без Apple-подписи).
-- **`.github/workflows/deploy_web.yml`** — web-build → артефакт + GitHub Pages (gate).
 - **`.github/workflows/build_windows.yml`** — `flutter build windows --release` →
   артефакт `DeltaSound-Windows.zip` (Windows runner, subosito/flutter-action@v2).
+  Только Windows-сборка; web/iOS workflows намеренно убраны.
