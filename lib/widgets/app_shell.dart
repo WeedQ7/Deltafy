@@ -23,7 +23,8 @@ class _AppShellState extends State<AppShell> {
   late final List<Widget> _screens = [
     HomeScreen(
       onOpenSearch: () => _goTo(1),
-      onNavigateLibrary: () => _goTo(2),
+      onOpenLibrary: () => _goTo(2),
+      onOpenSettings: () => _goTo(3),
     ),
     const SearchScreen(),
     LibraryScreen(onOpenSearch: () => _goTo(1)),

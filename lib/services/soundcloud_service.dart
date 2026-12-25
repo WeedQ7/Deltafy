@@ -34,13 +34,15 @@ class SoundCloudService {
   DateTime? _lastDynamicAttempt;
   final List<String> _failedClientIds = [];
 
+  /// Hard 5-second budget on any single network call, per spec.
+  static const Duration _requestTimeout = Duration(seconds: 5);
+
   /// How long to wait before re-probing for a dynamic client_id after a
   /// failed attempt (avoids delaying every search when offline / proxyless).
   static const Duration _dynamicRetryAfter = Duration(minutes: 15);
 
   /// Public static fallback list (read-only view for callers).
-  List<String> get fallbackClientIds =>
-      List.unmodifiable(kSoundCloudClientIds);
+  List<String> get fallbackClientIds => List.unmodifiable(kSoundCloudClientIds);
 
   String? get activeClientId => _activeClientId;
 
@@ -149,7 +151,7 @@ class SoundCloudService {
 
     final response = await _client
         .get(AppConfig.proxied(uri), headers: HttpHeaders.soundCloud)
-        .timeout(const Duration(seconds: 8));
+        .timeout(_requestTimeout);
 
     if (response.statusCode != 200) {
       throw SoundCloudException('HTTP ${response.statusCode}');

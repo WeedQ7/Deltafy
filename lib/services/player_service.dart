@@ -158,11 +158,17 @@ class PlayerService extends ChangeNotifier {
       for (final clientId in candidates) {
         try {
           final url = _soundCloud.buildStreamUrl(track, clientId);
-          await _player.setUrl(url, preload: true);
+          // Hard budget: never let a hung stream block the UI; fall through
+          // to the next candidate (or a friendly error) instead.
+          await _player
+              .setUrl(url, preload: true)
+              .timeout(const Duration(seconds: 5));
           // Keep speed/volume across tracks.
-          await _player.setSpeed(_speed);
-          await _player.setVolume(_volume);
-          await _player.play();
+          await _player.setSpeed(_speed).timeout(const Duration(seconds: 3));
+          await _player.setVolume(_volume).timeout(const Duration(seconds: 3));
+          // Fire-and-forget — awaiting play() would block the UI until the
+          // track ends (just_audio completes that future on playback end).
+          _player.play();
           return;
         } on Object catch (e) {
           // Stream is dead for this key — mark it unusable and try the next.

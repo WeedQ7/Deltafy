@@ -4,47 +4,53 @@ import 'package:delta_sound/models/track.dart';
 import 'package:delta_sound/services/player_service.dart';
 import 'package:delta_sound/services/search_session.dart';
 import 'package:delta_sound/theme/app_colors.dart';
-import 'package:delta_sound/widgets/track_grid_card.dart';
+import 'package:delta_sound/utils/format.dart';
 import 'package:delta_sound/widgets/cover.dart';
+import 'package:delta_sound/widgets/track_grid_card.dart';
 
-/// Home tab: hero banner + category grid + recent tracks.
+/// Home tab: hero banner + category grid (4 in a row) + recent tracks.
+///
+/// All of this renders instantly from session state — it never waits for
+/// the network, and the app still looks complete offline.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.onOpenSearch,
-    required this.onNavigateLibrary,
+    required this.onOpenLibrary,
+    required this.onOpenSettings,
   });
 
   final VoidCallback onOpenSearch;
-  final VoidCallback onNavigateLibrary;
+  final VoidCallback onOpenLibrary;
+  final VoidCallback onOpenSettings;
 
   static const _heroCategories = <({String title, String subtitle, IconData icon, Color color, String query})>[
     (
       title: 'Для вас',
-      subtitle: 'Свежие треки из SoundCloud',
+      subtitle: 'Только музыка',
       icon: Icons.favorite_rounded,
-      color: Color(0xFF3D2A14),
+      color: Color(0xFF1F3A2A),
       query: 'indie',
     ),
     (
       title: 'Открытия',
       subtitle: 'Новые звуки',
       icon: Icons.auto_awesome,
-      color: Color(0xFF1F2A44),
+      color: Color(0xFF24303F),
       query: 'new music',
     ),
     (
       title: 'Новые имена',
       subtitle: 'Свежие исполнители',
       icon: Icons.person_add_alt_1_rounded,
-      color: Color(0xFF173524),
+      color: Color(0xFF2B2340),
       query: 'new artists',
     ),
     (
       title: 'Вкус по трекам',
       subtitle: 'Из последних ваших',
       icon: Icons.local_fire_department_rounded,
-      color: Color(0xFF3A1F2B),
+      color: Color(0xFF3A2418),
       query: 'ambient',
     ),
   ];
@@ -55,19 +61,30 @@ class HomeScreen extends StatelessWidget {
     final search = context.watch<SearchSession>();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Hero(player: player, onOpenSearch: onOpenSearch),
+          _Hero(
+            player: player,
+            onPlay: () {
+              final history = player.history;
+              if (history.isEmpty) {
+                onOpenSearch();
+                return;
+              }
+              player.playTrack(history.first, queue: history);
+            },
+            onSettings: onOpenSettings,
+          ),
           const SizedBox(height: 18),
           GridView.count(
-            crossAxisCount: 2,
+            crossAxisCount: 4,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.55,
+            childAspectRatio: 1.35,
             children: [
               for (final c in _heroCategories)
                 TrackGridCard(
@@ -83,7 +100,7 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 22),
-          _RecentSection(player: player, onOpenLibrary: onNavigateLibrary),
+          _RecentSection(player: player, onOpenLibrary: onOpenLibrary),
         ],
       ),
     );
@@ -91,10 +108,15 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.player, required this.onOpenSearch});
+  const _Hero({
+    required this.player,
+    required this.onPlay,
+    required this.onSettings,
+  });
 
   final PlayerService player;
-  final VoidCallback onOpenSearch;
+  final VoidCallback onPlay;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +126,11 @@ class _Hero extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1E2A1A), Color(0xFF10201A), Color(0xFF0E0E10)],
+          colors: [
+            Color(0xFF1E2A1A),
+            Color(0xFF101C16),
+            Color(0xFF0C0C0E),
+          ],
           stops: [0.0, 0.55, 1.0],
         ),
         border: Border.all(color: AppColors.tileBorder),
@@ -117,33 +143,23 @@ class _Hero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Мой вкус',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
-                      letterSpacing: 0.4,
-                      fontWeight: FontWeight.w600,
-                    ),
+                Text(
+                  'Мой вкус',
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 const Text(
                   'Песни для вашего вечера',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 26,
+                    fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    height: 1.15,
+                    height: 1.18,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -151,61 +167,76 @@ class _Hero extends StatelessWidget {
                   'Ночная линия из SoundCloud',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 13,
+                    fontSize: 12,
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 16),
-          _ListenButton(
-            onPressed: () {
-              final history = player.history;
-              if (history.isEmpty) {
-                onOpenSearch();
-                return;
-              }
-              player.playTrack(history.first, queue: history);
-            },
-          ),
+          _Actions(onPlay: onPlay, onSettings: onSettings),
         ],
       ),
     );
   }
 }
 
-class _ListenButton extends StatelessWidget {
-  const _ListenButton({required this.onPressed});
+class _Actions extends StatelessWidget {
+  const _Actions({required this.onPlay, required this.onSettings});
 
-  final VoidCallback onPressed;
+  final VoidCallback onPlay;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.primary,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onPressed,
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.play_arrow, color: Colors.black, size: 18),
-              SizedBox(width: 6),
-              Text(
-                'Слушать',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onPlay,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.play_arrow, color: Colors.black, size: 18),
+                    SizedBox(width: 6),
+                    Text(
+                      'Слушать',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: IconButton.filledTonal(
+            tooltip: 'Настройки микса',
+            onPressed: onSettings,
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            style: IconButton.styleFrom(
+              backgroundColor: const Color(0xFF1E1E24),
+              foregroundColor: Colors.white,
+              fixedSize: const Size(40, 40),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -232,7 +263,7 @@ class _RecentSection extends StatelessWidget {
               'Недавнее',
               style: TextStyle(
                 color: AppColors.textPrimary,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -244,7 +275,7 @@ class _RecentSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         if (history.isEmpty)
           Container(
             padding: const EdgeInsets.all(16),
@@ -254,16 +285,16 @@ class _RecentSection extends StatelessWidget {
               border: Border.all(color: AppColors.tileBorder),
             ),
             child: const Text(
-              'Здесь появятся последние воспроизведённые треки.\nНачните с поиска — звука появится в разделе недавнего.',
+              'Здесь появятся последние воспроизведённые треки.\nНачните с поиска — звук появится в очереди.',
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           )
         else
           SizedBox(
-            height: 178,
+            height: 172,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: history.take(8).length,
+              itemCount: history.take(10).length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final track = history[i];
@@ -290,27 +321,56 @@ class _RecentCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 148,
+        width: 150,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AspectRatio(
               aspectRatio: 1,
-              child: Cover(url: track.displayArtwork, size: double.infinity, radius: 10),
+              child: Cover(
+                url: track.displayArtwork,
+                size: double.infinity,
+                radius: 10,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               track.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700, fontSize: 13),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
             const SizedBox(height: 2),
-            Text(
-              track.artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  formatDuration(Duration(milliseconds: track.durationMs)),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.play_arrow,
+                    size: 14, color: AppColors.textSecondary),
+              ],
             ),
           ],
         ),

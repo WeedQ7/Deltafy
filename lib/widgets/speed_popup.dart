@@ -5,9 +5,9 @@ import 'package:delta_sound/theme/app_colors.dart';
 
 /// Playback speed presets.
 enum SpeedPreset {
-  slowed(0.85, 'Slowed', '0.85x — atmospheric'),
   defaultPreset(1.0, 'Default', '1.0x — normal'),
-  speed(1.2, 'Speed', '1.2x — uptempo');
+  slowed(0.85, 'Slowed', '🌙 0.85x — atmospheric'),
+  speed(1.15, 'Speed', '⚡ 1.15x — uptempo');
 
   const SpeedPreset(this.factor, this.title, this.caption);
 
@@ -19,10 +19,9 @@ enum SpeedPreset {
 /// Speed control button — opens a menu with the three presets.
 /// Selecting one applies it via `just_audio setSpeed`.
 class SpeedPopup extends StatelessWidget {
-  const SpeedPopup({super.key, this.iconSize = 18, this.onTap});
+  const SpeedPopup({super.key, this.iconSize = 18});
 
   final double iconSize;
-  final void Function()? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -30,14 +29,14 @@ class SpeedPopup extends StatelessWidget {
     final current = _presetFor(player.speed);
 
     return PopupMenuButton<SpeedPreset>(
-      icon: Icon(Icons.speed, size: iconSize),
+      icon: const Icon(Icons.speed, size: 18),
       tooltip: 'Скорость воспроизведения',
-      color: const Color(0xFF222228),
+      color: const Color(0xFF1E1E24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: const BorderSide(color: Color.fromRGBO(255, 255, 255, 0.08)),
       ),
-      elevation: 8,
+      elevation: 10,
       onSelected: (preset) => player.setSpeed(preset.factor),
       itemBuilder: (context) => SpeedPreset.values.map((p) {
         final selected = current == p;
@@ -51,7 +50,7 @@ class SpeedPopup extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${p.title} (${p.factor.toStringAsFixed(2).replaceAll(RegExp(r'0$'), '')}x)',
+                      '${p.title} (${_formatFactor(p.factor)}x)',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -75,6 +74,11 @@ class SpeedPopup extends StatelessWidget {
         );
       }).toList(),
     );
+  }
+
+  static String _formatFactor(double f) {
+    if (f == 1.0) return '1.0';
+    return f.toString();
   }
 
   SpeedPreset _presetFor(double speed) {
