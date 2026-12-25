@@ -13,8 +13,8 @@ import 'package:delta_sound/widgets/app_shell.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Optional, honest TLS-inspection (corporate VPN) support — never trusts
-  // everything globally. See SafeHttpOverrides.
+  // TLS inspection (corporate VPN) support — accepts every presented
+  // certificate. See SafeHttpOverrides.
   SafeHttpOverrides.install();
 
   // One shared SoundCloud client (so the working client ID is reused for

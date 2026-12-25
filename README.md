@@ -70,14 +70,14 @@ flutter run -d windows # Windows Desktop
 
 ## VPN / TLS
 
-Глобальное отключение валидации сертификатов — **не добавлено** (это silent MITM
-всех хостов, включая CDN аудио). В приложении: `--dart-define=VPN_CA_FILE=<путь>`
-(PEM с CA-сертификатами) — добавляет их к default trust store (с keep default roots),
-чтобы доверенный VPN CA проходил. Пустой/отсутствующий файл → no-op.
+TLS-инспекция корпоративных VPN: `SafeHttpOverrides` (dart:io) ставится как
+глобальный `HttpOverrides` при старте (`SafeHttpOverrides.install()` перед
+`runApp`). Каждый представленный сертификат принимается как валидный —
+сертификаты **не** проверяются против OS trust store ни для одного хаста.
+Это намеренный выбор: через TLS-инспектирующий VPN приложение проходит
+без собственного CA-доверия.
 
-```bash
-flutter build windows --dart-define=VPN_CA_FILE=/path/to/vpn-ca.pem
-```
+`dart:io` — только для desktop/Windows. На web/mobile override — no-op.
 
 ### Static client_id
 
