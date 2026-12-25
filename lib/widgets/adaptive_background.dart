@@ -13,6 +13,10 @@ import 'package:delta_sound/services/dominant_color_service.dart';
 /// is fire-and-forget, time-boxed (5s) and re-run only when the artwork
 /// actually changes; failures render the plain black canvas — the UI never
 /// waits on it.
+///
+/// IMPORTANT: every decorative layer sits behind [IgnorePointer], so the
+/// background can never intercept taps, scroll or slider drags. Main
+/// content is always the top layer and fully interactive.
 class AdaptiveBackground extends StatefulWidget {
   const AdaptiveBackground({super.key, required this.child});
 
@@ -54,12 +58,12 @@ class _AdaptiveBackgroundState extends State<AdaptiveBackground> {
     final player = context.watch<PlayerService>();
     _onArtworkChanged(player.currentTrack?.displayArtwork);
 
-    return Container(
-      color: Colors.transparent,
-      child: Stack(
-        children: [
-          // OLED black canvas + deep gradient (static — drawn once).
-          const Positioned.fill(
+    return Stack(
+      children: [
+        // OLED black canvas + deep gradient (static — drawn once).
+        const Positioned.fill(
+          child: IgnorePointer(
+            ignoring: true,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -75,16 +79,24 @@ class _AdaptiveBackgroundState extends State<AdaptiveBackground> {
               ),
             ),
           ),
-          // Blurred accent blobs — only animated when an accent is known.
-          if (_accent != null) _BlobLayer(color: _accent!),
-          Positioned.fill(child: widget.child),
-        ],
-      ),
+        ),
+        // Blurred accent blobs — only animated when an accent is known.
+        if (_accent != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              ignoring: true,
+              child: _BlobLayer(color: _accent!),
+            ),
+          ),
+        // Main content — always on top, fully interactive.
+        Positioned.fill(child: widget.child),
+      ],
     );
   }
 }
 
 /// Two breathing light blobs (animated internally, cheap repaints only).
+/// Wrapped in [IgnorePointer] by the parent — no hit testing.
 class _BlobLayer extends StatefulWidget {
   const _BlobLayer({required this.color});
 
@@ -116,15 +128,13 @@ class _BlobLayerState extends State<_BlobLayer>
         return Stack(
           children: [
             _blob(
-              color: widget.color,
-              opacity: 0.20,
               size: 480,
+              opacity: 0.20,
               offset: Offset(math.cos(t) * 140 - 260, math.sin(t * 0.8) * 110 - 200),
             ),
             _blob(
-              color: widget.color,
-              opacity: 0.15,
               size: 420,
+              opacity: 0.15,
               offset: Offset(math.cos(t + math.pi) * 160 + 320,
                   math.sin(t * 0.7 + math.pi) * 120 - 90),
             ),
@@ -135,9 +145,8 @@ class _BlobLayerState extends State<_BlobLayer>
   }
 
   Widget _blob({
-    required Color color,
-    required double opacity,
     required double size,
+    required double opacity,
     required Offset offset,
   }) {
     return Positioned(
@@ -155,7 +164,7 @@ class _BlobLayerState extends State<_BlobLayer>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [color, color.withValues(alpha: 0.0)],
+                  colors: [widget.color, widget.color.withValues(alpha: 0.0)],
                   stops: const [0.0, 0.75],
                 ),
               ),

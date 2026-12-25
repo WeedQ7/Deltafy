@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:delta_sound/services/endless_flow_service.dart';
 import 'package:delta_sound/theme/app_colors.dart';
 
 /// Left navigation sidebar — glassmorphism rail.
@@ -19,6 +21,8 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final flow = context.watch<EndlessFlowService>();
+
     return Container(
       width: width,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -55,6 +59,7 @@ class Sidebar extends StatelessWidget {
               child: Tooltip(
                 message: item.label,
                 child: InkWell(
+                  behavior: HitTestBehavior.opaque,
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => onTap(i),
                   child: Container(
@@ -83,6 +88,51 @@ class Sidebar extends StatelessWidget {
               ),
             );
           }),
+          // Моя Волна — toggle EndlessFlow.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Tooltip(
+              message: flow.enabled ? 'Моя Волна: включена' : 'Моя Волна: выключена',
+              child: InkWell(
+                behavior: HitTestBehavior.opaque,
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => flow.toggle(),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: flow.enabled
+                        ? AppColors.primary.withValues(alpha: 0.16)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: flow.enabled
+                          ? AppColors.primary.withValues(alpha: 0.4)
+                          : Colors.transparent,
+                      width: 1,
+                    ),
+                    boxShadow: flow.enabled
+                        ? [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.35),
+                              blurRadius: 14,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.waves_rounded,
+                    size: 21,
+                    color: flow.enabled
+                        ? AppColors.primary
+                        : AppColors.textMuted,
+                  ),
+                ),
+              ),
+            ),
+          ),
           const Spacer(),
           // User avatar with profile badge.
           Stack(

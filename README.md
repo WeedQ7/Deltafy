@@ -94,3 +94,43 @@ flutter run -d windows # Windows Desktop
 - **`.github/workflows/build_windows.yml`** — `flutter build windows --release`
   → архив `DeltaSound-Windows.zip` (вся папка релиза: `.exe` + `.dll` + `data/`).
   web/iOS намеренно убраны.
+
+## This iteration (Total refactor pass)
+
+### Hit-testing / gestures
+- `AdaptiveBackground` decorative layers (gradient, blurred accent blobs,
+  `BackdropFilter`) are now fully wrapped in `IgnorePointer` — they can no
+  longer intercept mouse clicks, scroll or slider drags. Main content is
+  always the top layer.
+- `InkWell`/`GestureDetector` hit behavior is explicit (`HitTestBehavior.opaque`)
+  in the interactive cards.
+
+### Curated first-run playback
+- `lib/data/curated_tracks.dart` — 12 curated picks (Phonk / Drain / Lo-Fi /
+  Trap / Synthwave). These are display metadata + search queries, NOT
+  fabricated direct stream URLs. Playback always routes through the real
+  SoundCloud candidate-chain for the chosen curated query.
+- Hero "▶ Слушать" starts the first curated track immediately (via a live
+  search — the top streamable result plays; queued and ready offline as
+  the session state).
+- «Популярно сейчас» section (4 genre tiles) with hover-scale effect + Play.
+- «Резерв» chip in the Search tab renders the full curated list — every row
+  plays through SoundCloud on tap.
+- «Недавнее» falls back to the curated list when the history is empty.
+
+### Queue sidebar
+- 280px (was 270), title «Очередь воспроизведения», clear-queue button.
+
+### DSP
+- bottom bar DSP popup icon = Icons.tune; preset menu: Normal / Slowed+Reverb
+  0.85x / Nightcore 1.18x (real — just_audio setSpeed) + honest disabled
+  BASS BOOST / 8D AUDIO.
+
+### Retry / Streams
+- SoundCloud 5s timeouts, per-candidate fallback, setUrl 5s budget, play()
+  fire-and-forget. `SafeHttpOverrides` (VPN TLS inspection) — `super.createHttpClient`.
+
+### Honest notes
+- YouTube Music / VK Music / built-in EU gateway — still NOT deployed
+  (no honest public API / no deployed proxy). Shown as honestly-unavailable.
+- BASS BOOST / 8D and EQ — not in this build (native DSP required).

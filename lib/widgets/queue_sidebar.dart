@@ -12,7 +12,7 @@ import 'package:delta_sound/services/dsp_service.dart';
 class QueueSidebar extends StatelessWidget {
   const QueueSidebar({super.key});
 
-  static const double width = 270;
+  static const double width = 280;
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +38,14 @@ class QueueSidebar extends StatelessWidget {
                 Icon(Icons.queue_music_rounded,
                     size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Очередь',
-                    style: TextStyle(
+                    'Очередь воспроизведения',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
                       color: AppColors.textPrimary,
-                      fontSize: 14,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -56,6 +58,16 @@ class QueueSidebar extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(width: 10),
+                if (queue.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.clear_all_rounded,
+                        size: 16, color: AppColors.textSecondary),
+                    tooltip: 'Очистить очередь',
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => player.clearQueue(),
+                  ),
               ],
             ),
           ),
