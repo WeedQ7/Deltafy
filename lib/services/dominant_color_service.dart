@@ -33,9 +33,9 @@ class DominantColorService {
       for (var y = 0; y < decoded.height; y += _sampleStep) {
         for (var x = 0; x < decoded.width; x += _sampleStep) {
           final pixel = decoded.getPixel(x, y);
-          final r = pixel.r.clamp(0, 255);
-          final g = pixel.g.clamp(0, 255);
-          final b = pixel.b.clamp(0, 255);
+          final r = pixel.r.toInt().clamp(0, 255);
+          final g = pixel.g.toInt().clamp(0, 255);
+          final b = pixel.b.toInt().clamp(0, 255);
           // Skip near-black / near-white / grey pixels — background clutter.
           final maxC = [r, g, b].reduce((a, c) => a > c ? a : c);
           final minC = [r, g, b].reduce((a, c) => a < c ? a : c);

@@ -144,7 +144,7 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (search.loading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(color: AppColors.primary),
       );
     }

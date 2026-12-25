@@ -35,7 +35,7 @@ class QueueSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             child: Row(
               children: [
-                const Icon(Icons.queue_music_rounded,
+                Icon(Icons.queue_music_rounded,
                     size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
                 const Expanded(

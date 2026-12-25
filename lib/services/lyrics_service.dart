@@ -2,12 +2,20 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:delta_sound/models/track.dart';
 
-/// Result of a lyrics lookup: the raw synced lines, or a friendly message.
+/// A single parsed LRC line.
+class LyricLine {
+  const LyricLine({required this.offsetMs, required this.text});
+
+  final int offsetMs;
+  final String text;
+}
+
+/// Result of a lyrics lookup: the parsed lines, or a friendly message.
 class LyricsResult {
   const LyricsResult.found(this.lines) : error = null;
   const LyricsResult.notFound(this.error) : lines = const [];
 
-  final List<({int offsetMs, String line})> lines;
+  final List<LyricLine> lines;
   final String? error;
 
   bool get found => error == null;
@@ -58,8 +66,8 @@ class LyricsService {
   /// Parses LRC format lines — `[mm:ss.xx] текст`.
   ///
   /// Tolerates `[mm:ss]` (centi-seconds optional) and extra spaces.
-  static List<({int offsetMs, String line})> parseSyncedLrc(String raw) {
-    final result = <({int, String})>[];
+  static List<LyricLine> parseSyncedLrc(String raw) {
+    final result = <LyricLine>[];
     final pattern = RegExp(r'\[(\d+):(\d+(?:[.,]\d+)?)\]\s*(.*)');
     for (final rawLine in raw.split('\n')) {
       final line = rawLine.trim();
@@ -67,13 +75,13 @@ class LyricsService {
       final match = pattern.firstMatch(line);
       if (match == null) continue;
       final minutes = int.parse(match.group(1)!);
-      var seconds = match.group(2)!.replaceAll(',', '.');
-      final sec = double.tryParse(seconds);
+      final secondsStr = match.group(2)!.replaceAll(',', '.');
+      final sec = double.tryParse(secondsStr);
       if (sec == null) continue;
       final offset = (minutes * 60 * 1000) + (sec * 1000).round();
       final text = match.group(3)!.trim();
       if (text.isEmpty) continue;
-      result.add((offsetMs: offset, line: text));
+      result.add(LyricLine(offsetMs: offset, text: text));
     }
     return result..sort((a, b) => a.offsetMs.compareTo(b.offsetMs));
   }

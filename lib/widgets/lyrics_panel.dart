@@ -41,14 +41,14 @@ class _LyricsPanelState extends State<LyricsPanel> {
     });
   }
 
-  int? _findLine(int positionMs, List<({int offsetMs, String line})> lines) {
+  int? _findLine(int positionMs, List<LyricLine> lines) {
     for (var i = lines.length - 1; i >= 0; i--) {
       if (lines[i].offsetMs <= positionMs) return i;
     }
     return null;
   }
 
-  void _scheduleScroll(int posMs, List<({int offsetMs, String line})> lines) {
+  void _scheduleScroll(int posMs, List<LyricLine> lines) {
     final idx = _findLine(posMs, lines);
     if (idx == _currentLine) return;
     _currentLine = idx ?? -1;
@@ -179,7 +179,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
     );
   }
 
-  Widget _lyrics(PlayerService player, List<({int offsetMs, String line})> lines) {
+  Widget _lyrics(PlayerService player, List<LyricLine> lines) {
     return StreamBuilder<Duration>(
       stream: player.positionStream,
       initialData: Duration.zero,
@@ -197,7 +197,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 26),
               child: Text(
-                line.line,
+                line.text,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 17,

@@ -411,7 +411,7 @@ class _RadioRow extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        hint,
+                        hint ?? '',
                         style: const TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 10,
