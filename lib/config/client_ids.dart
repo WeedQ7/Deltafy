@@ -5,7 +5,8 @@
 /// Network tab, and copy a fresh `client_id` value from any request to
 /// `api.soundcloud.com`. Paste it at the TOP of this list.
 ///
-/// The [SoundCloudService] tries each ID in order and caches the first one
+/// The [SoundCloudService] tries each ID in order (freshly-resolved id from
+/// the web player first, then the static list) and caches the first one
 /// that returns real results, so a single working ID is enough.
 const List<String> kSoundCloudClientIds = [
   'LBCcHmRB8XSStWL6wKH2HPACspQlXfzr',

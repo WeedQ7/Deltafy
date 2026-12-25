@@ -18,10 +18,12 @@ class SoundCloudException implements Exception {
 
 /// Thin, dependency-light wrapper around the public SoundCloud API.
 ///
-/// Uses the same `client_id` query parameter the official web player uses
-/// to stream MP3s. Candidate order per search: a freshly-resolved live id
-/// (from the web player, once), a previously-working id, then the static
-/// fallback list. The first working id is cached for reuse.
+/// Uses the same `client_id` query parameter the official web player uses.
+/// Candidate order per request: a freshly-resolved live id (from the web
+/// player, once), a previously-working id, then the static fallback list.
+/// The first working id is cached for reuse. A failed id is removed (for
+/// the session) so playback can retry with the next candidate instead of
+/// dropping into a UI dead-end.
 class SoundCloudService {
   SoundCloudService({http.Client? client}) : _client = client ?? http.Client();
 
@@ -30,10 +32,17 @@ class SoundCloudService {
   String? _activeClientId;
   String? _resolvedDynamicId;
   DateTime? _lastDynamicAttempt;
+  final List<String> _failedClientIds = [];
 
   /// How long to wait before re-probing for a dynamic client_id after a
   /// failed attempt (avoids delaying every search when offline / proxyless).
   static const Duration _dynamicRetryAfter = Duration(minutes: 15);
+
+  /// Public static fallback list (read-only view for callers).
+  List<String> get fallbackClientIds =>
+      List.unmodifiable(kSoundCloudClientIds);
+
+  String? get activeClientId => _activeClientId;
 
   /// Searches for [query] and returns only music tracks that are
   /// streamable and 1–10 minutes long (filters out podcasts / "blog" audio).
@@ -44,15 +53,7 @@ class SoundCloudService {
     final q = query.trim();
     if (q.isEmpty) return const [];
 
-    // Candidate order: a freshly-resolved id (if any) first, then the
-    // previously-working one, then the rest of the static fallback list.
-    final candidates = <String>[];
-    final dynamicId = await _resolveDynamicId();
-    if (dynamicId != null) candidates.add(dynamicId);
-    if (_activeClientId != null) candidates.add(_activeClientId!);
-    candidates.addAll(
-      kSoundCloudClientIds.where((e) => !candidates.contains(e)),
-    );
+    final candidates = await orderedCandidates();
 
     Exception? lastError;
     var gotResponse = false;
@@ -68,12 +69,51 @@ class SoundCloudService {
       } on Exception catch (e) {
         // Socket errors, timeouts, CORS-blocked web calls, proxy failures:
         // remember and try the next ID instead of aborting the search.
+        _failedClientIds.add(clientId);
         lastError = e;
       }
     }
     // A real response came back but no music matched the filter.
     if (gotResponse) return const [];
     throw lastError ?? const SoundCloudException('All client IDs failed.');
+  }
+
+  /// All candidate client ids in preference order (live first, static
+  /// fallbacks last), excluding ids already marked unusable.
+  Future<List<String>> orderedCandidates() async {
+    final result = <String>[];
+    final dynamicId = await _resolveDynamicId();
+    if (dynamicId != null && !_failedClientIds.contains(dynamicId)) {
+      result.add(dynamicId);
+    }
+    final active = _activeClientId;
+    if (active != null && !result.contains(active) && !_failedClientIds.contains(active)) {
+      result.add(active);
+    }
+    for (final id in kSoundCloudClientIds) {
+      if (result.contains(id) || _failedClientIds.contains(id)) continue;
+      result.add(id);
+    }
+    return result;
+  }
+
+  /// Remembers a client id that produced an error — it will not be used
+  /// again in this session (so the fallback path takes over).
+  void markClientIdUnusable(String clientId) {
+    if (!_failedClientIds.contains(clientId)) _failedClientIds.add(clientId);
+    if (_activeClientId == clientId) _activeClientId = null;
+  }
+
+  /// Builds the direct progressive-MP3 stream URL for [track].
+  ///
+  /// Returns the raw `api.soundcloud.com/tracks/{id}/stream?client_id=…`
+  /// URL — NOT proxy-wrapped. `just_audio` follows the 302 redirect to the
+  /// CDN automatically.
+  String buildStreamUrl(Track track, String clientId) {
+    final uri = Uri.https('api.soundcloud.com', 'tracks/${track.id}/stream', {
+      'client_id': clientId,
+    });
+    return uri.toString();
   }
 
   /// Resolves a live client_id from SoundCloud's web player.
@@ -140,20 +180,6 @@ class SoundCloudService {
       if (inRange) tracks.add(t);
     }
     return tracks;
-  }
-
-  /// Resolves a playable MP3 stream URL for [track].
-  ///
-  /// Returns the direct `…/tracks/{id}/stream?client_id=…` URL — NOT
-  /// proxy-wrapped. `just_audio` follows the 302 redirect to the SoundCloud
-  /// CDN automatically, so callers never deal with a null/empty URI.
-  /// (The proxy exists for the JSON API's CORS, not for binary audio.)
-  Future<String> resolveStreamUrl(Track track) async {
-    final clientId = _activeClientId ?? kSoundCloudClientIds.first;
-    final uri = Uri.https('api.soundcloud.com', 'tracks/${track.id}/stream', {
-      'client_id': clientId,
-    });
-    return uri.toString();
   }
 
   void dispose() {

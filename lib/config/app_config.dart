@@ -8,7 +8,7 @@ class AppConfig {
   /// audio playback — the stream CDN redirect works in a media element).
   ///
   /// SoundCloud's public API does not send CORS headers, so a browser
-  /// `fetch()` to `api.soundcloud.com` is blocked. On iOS/Android the
+  /// `fetch()` to `api.soundcloud.com` is blocked. On Android/iOS the
   /// request is native (no CORS) and this is ignored.
   ///
   /// Set it at build/run time — no code edits needed:
@@ -48,15 +48,4 @@ class AppConfig {
 
   /// How many candidates to request per search (we filter down client-side).
   static const int searchLimit = 50;
-
-  /// Optional YouTube "stream extractor" endpoint (e.g. a yt-dlp/Piped-style
-  /// service exposing POST {url} → {"streamUrl": "…"}).
-  ///
-  /// YouTube's API serves video metadata only; just_audio can't play a
-  /// YouTube watch URL. For the YouTube fallback to produce real audio you
-  /// need a backend that returns a direct stream URL via this contract.
-  /// Leave empty (default) to show YouTube results without playback —
-  /// tracks will still render with a YouTube badge but cannot be played.
-  static const String youtubeExtractorUrl =
-      String.fromEnvironment('YOUTUBE_EXTRACTOR_URL');
 }
