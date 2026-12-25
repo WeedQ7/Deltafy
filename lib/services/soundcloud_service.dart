@@ -27,7 +27,7 @@ class SoundCloudException implements Exception {
 class SoundCloudService {
   SoundCloudService({http.Client? client}) : _client = client ?? http.Client();
 
-  final http.Client _client;
+  http.Client _client;
   ClientIdResolver? _resolver;
   String? _activeClientId;
   String? _resolvedDynamicId;
@@ -182,6 +182,17 @@ class SoundCloudService {
       if (inRange) tracks.add(t);
     }
     return tracks;
+  }
+
+  /// Recreates the underlying HTTP client so a runtime proxy change
+  /// (Settings → Прокси) takes effect on the next request.
+  void recreateClient() {
+    try {
+      _client.close();
+    } catch (_) {}
+    _client = http.Client();
+    _resolver?.dispose();
+    _resolver = null;
   }
 
   void dispose() {

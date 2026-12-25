@@ -6,7 +6,7 @@ import 'package:delta_sound/theme/app_colors.dart';
 import 'package:delta_sound/utils/format.dart';
 import 'package:delta_sound/widgets/cover.dart';
 import 'package:delta_sound/widgets/equalizer_indicator.dart';
-import 'package:delta_sound/widgets/speed_popup.dart';
+import 'package:delta_sound/services/dsp_service.dart';
 
 /// Right queue sidebar — 270px wide glass card.
 class QueueSidebar extends StatelessWidget {
@@ -35,7 +35,7 @@ class QueueSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             child: Row(
               children: [
-                const Icon(Icons.queue_music_rounded,
+                Icon(Icons.queue_music_rounded,
                     size: 18, color: AppColors.primary),
                 const SizedBox(width: 8),
                 const Expanded(
@@ -104,7 +104,9 @@ class QueueSidebar extends StatelessWidget {
   }
 }
 
-/// Preset/mode button — cycles Slowed → Default → Speed (☵ icon).
+/// DSP preset cycle button — cycles the WORKING presets
+/// (Normal → Slowed+Reverb → Nightcore). Unsupported presets live in the
+/// DSP popup in the bottom bar.
 class _CycleSpeedButton extends StatelessWidget {
   const _CycleSpeedButton({required this.player});
 
@@ -112,26 +114,27 @@ class _CycleSpeedButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = SpeedPreset.values.firstWhere(
-      (p) => (player.speed - p.factor).abs() < 0.01,
-      orElse: () => SpeedPreset.defaultPreset,
-    );
+    final settings = context.watch<DsPService>();
+    final preset = settings.current;
     return InkWell(
       onTap: () {
-        final i = SpeedPreset.values.indexOf(preset);
-        final next = SpeedPreset.values[(i + 1) % SpeedPreset.values.length];
-        player.setSpeed(next.factor);
+        final working = DsPPreset.values
+            .where((p) => !p.unsupported)
+            .toList();
+        final i = working.indexOf(preset);
+        final next = working[(i + 1) % working.length];
+        settings.apply(next);
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 34,
         decoration: BoxDecoration(
-          color: player.speed != 1.0
+          color: preset != DsPPreset.normal
               ? AppColors.primary.withValues(alpha: 0.18)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: player.speed != 1.0
+            color: preset != DsPPreset.normal
                 ? AppColors.primary.withValues(alpha: 0.4)
                 : AppColors.tileBorder,
           ),
@@ -142,17 +145,17 @@ class _CycleSpeedButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.waves, size: 15,
-                color: player.speed != 1.0
+                color: preset != DsPPreset.normal
                     ? AppColors.primary
                     : AppColors.textMuted),
             const SizedBox(width: 6),
             Text(
               preset.title,
               style: TextStyle(
-                color: player.speed != 1.0
+                color: preset != DsPPreset.normal
                     ? AppColors.primary
                     : AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
             ),

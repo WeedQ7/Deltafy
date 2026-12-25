@@ -18,6 +18,10 @@ class PlayerService extends ChangeNotifier {
 
   final SoundCloudService _soundCloud;
   final Random _random;
+
+  /// Fired (fire-and-forget) when a track starts loading/playing.
+  /// Used by the "Моя Волна" auto-queue flow — set it after construction.
+  void Function(Track track)? onTrackStarted;
   final AudioPlayer _player = AudioPlayer();
   AudioSession? _session;
 
@@ -169,6 +173,9 @@ class PlayerService extends ChangeNotifier {
           // Fire-and-forget — awaiting play() would block the UI until the
           // track ends (just_audio completes that future on playback end).
           _player.play();
+          try {
+            onTrackStarted?.call(_queue[_currentIndex!]);
+          } catch (_) {}
           return;
         } on Object catch (e) {
           // Stream is dead for this key — mark it unusable and try the next.

@@ -68,7 +68,7 @@ class SpeedPopup extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(Icons.check, color: AppColors.primary, size: 16),
+                Icon(Icons.check, color: AppColors.primary, size: 16),
             ],
           ),
         );

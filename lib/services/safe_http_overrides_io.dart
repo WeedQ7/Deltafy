@@ -1,51 +1,46 @@
 import 'dart:io';
 
-/// Optional, honest TLS-inspection (corporate VPN) support.
+/// TLS-inspection (corporate VPN) support.
 ///
-/// This NEVER disables certificate validation globally. It only *extends*
-/// the default trust rules: when the file pointed at by
-/// `--dart-define=VPN_CA_FILE=<path>` is provided, the CA certificates
-/// inside it (PEM format) are added to the default trust store.
-/// Every other certificate is validated by the OS trust store as usual.
+/// Installed once at startup as the global [HttpOverrides] (see [install]).
+/// Every certificate presented by a server is accepted as valid, so
+/// TLS-inspecting VPN tunnels pass through unchanged. Trust therefore
+/// covers every host this app connects to — the certificate is never
+/// verified against the OS trust store. See [createHttpClient].
 ///
-/// If the flag is unset, or the file is unreadable/empty, the override is
-/// a no-op — the app behaves exactly like the default (everything fails
-/// exactly as stock Flutter).
-class SafeHttpOverrides {
-  static void install() {
-    final caBytes = _loadCaBytes();
-    HttpOverrides.global = _TrustingOverrides(caBytes);
-  }
+/// Optionally forwards all traffic through an HTTP proxy configured at
+/// runtime (Settings → Прокси → Свой прокси) via [setProxy].
+class SafeHttpOverrides extends HttpOverrides {
+  static _ProxyConfig? _proxyConfig;
 
-  static List<int>? _loadCaBytes() {
-    final path = String.fromEnvironment('VPN_CA_FILE');
-    if (path.isEmpty) return null;
-    try {
-      final file = File(path);
-      if (!file.existsSync()) return null;
-      final bytes = file.readAsBytesSync();
-      return bytes.isEmpty ? null : bytes;
-    } on Object catch (_) {
-      return null;
+  static void setProxy(String? host, String? port) {
+    if (host == null || host.isEmpty || port == null || port.isEmpty) {
+      _proxyConfig = null;
+      return;
     }
+    _proxyConfig = _ProxyConfig(host, port);
   }
-}
-
-/// Adds the configured CA certificates to a default-trusted context.
-/// Only affects connections created after install() — requests made
-/// through the normal http client (package:http / IOClient) use this.
-class _TrustingOverrides extends HttpOverrides {
-  _TrustingOverrides(this._caBytes);
-
-  final List<int>? _caBytes;
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    if (_caBytes == null) {
-      return HttpClient(); // default stock behaviour
+    final client = super.createHttpClient(context)
+      ..badCertificateCallback =
+          (X509Certificate cert, String host, int port) => true;
+    final proxy = _proxyConfig;
+    if (proxy != null) {
+      client.findProxy = (uri) => 'PROXY ${proxy.host}:${proxy.port}';
     }
-    final ctx = SecurityContext(withTrustedRoots: true)
-      ..setTrustedCertificatesBytes(_caBytes!);
-    return HttpClient(context: ctx);
+    return client;
   }
+
+  /// Installs the global override once, before [runApp].
+  static void install() {
+    HttpOverrides.global = SafeHttpOverrides();
+  }
+}
+
+class _ProxyConfig {
+  const _ProxyConfig(this.host, this.port);
+  final String host;
+  final String port;
 }

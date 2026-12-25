@@ -6,4 +6,8 @@ class SafeHttpOverrides {
   static void install() {
     // No local TLS control available on this platform. Default validation applies.
   }
+
+  static void setProxy(String? host, String? port) {
+    // Proxying is not available on this platform.
+  }
 }

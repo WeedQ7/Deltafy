@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
+import 'package:delta_sound/services/dsp_service.dart';
 import 'package:delta_sound/services/player_service.dart';
 import 'package:delta_sound/theme/app_colors.dart';
+import 'package:delta_sound/widgets/settings_sections.dart';
 import 'package:delta_sound/widgets/speed_popup.dart';
 
-/// Settings tab: sound control + app info.
+/// Settings tab: audio control, DSP, accent, proxy, app info.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -76,6 +78,15 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _Section(
+            title: 'DSP пресеты',
+            child: const _DsPChips(),
+          ),
+          const SizedBox(height: 16),
+          const AccentSection(),
+          const SizedBox(height: 16),
+          const ProxySection(),
+          const SizedBox(height: 16),
+          _Section(
             title: 'Данные',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,10 +110,100 @@ class SettingsScreen extends StatelessWidget {
                   'Источник музыки — только SoundCloud. Медиапоиск воспроизводится через just_audio (MP3 прогрессивный поток с CDN).',
                   style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                 ),
+                SizedBox(height: 8),
+                Text(
+                  'YouTube Music и VK Music в этой сборке недоступны — нет публичного API без регистрации. Чтобы увидеть их — включите честный источник (SoundCloud) или добавьте свой рабочий провайдер.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DsPChips extends StatelessWidget {
+  const _DsPChips();
+
+  @override
+  Widget build(BuildContext context) {
+    final dsp = context.watch<DsPService>();
+
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final preset in DsPPreset.values)
+          _DsPChip(
+            preset: preset,
+            selected: dsp.current == preset,
+            onTap: () {
+              final applied = dsp.apply(preset);
+              if (!applied && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('«${preset.title}» требует нативного DSP — недоступен в этой сборке'),
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _DsPChip extends StatelessWidget {
+  const _DsPChip({
+    required this.preset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DsPPreset preset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: preset.unsupported ? null : onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.tile,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected ? Colors.transparent : AppColors.tileBorder,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              preset.unsupported ? Icons.block : Icons.graphic_eq,
+              size: 13,
+              color: preset.unsupported
+                  ? AppColors.textMuted
+                  : (selected ? Colors.black : AppColors.textSecondary),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              preset.title,
+              style: TextStyle(
+                color: preset.unsupported
+                    ? AppColors.textMuted
+                    : (selected ? Colors.black : AppColors.textSecondary),
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
